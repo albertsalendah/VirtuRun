@@ -30,6 +30,8 @@ qt_add_executable(virturun
     src/SessionControls.h
     src/TrayController.cpp
     src/TrayController.h
+    src/VideoItem.cpp
+    src/VideoItem.h
     src/Uninstaller.cpp
     src/Uninstaller.h
 )
