@@ -46,3 +46,5 @@ target_link_libraries(virturun PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Quick Qt6::Network
     PkgConfig::FFMPEG
 )
+
+target_include_directories(virturun PRIVATE src)
