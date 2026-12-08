@@ -1,0 +1,101 @@
+#include "SessionControls.h"
+
+#include "AdbClient.h"
+#include "ScrcpyManager.h"
+
+#include <QDebug>
+
+SessionControls::SessionControls(AdbClient *adb, ScrcpyManager *scrcpy, QObject *parent)
+    : QObject(parent), m_adb(adb), m_scrcpy(scrcpy)
+{
+    connect(scrcpy, &ScrcpyManager::runningChanged, this, &SessionControls::availableChanged);
+    connect(scrcpy, &ScrcpyManager::displayIdChanged, this, &SessionControls::availableChanged);
+}
+
+bool SessionControls::available() const
+{
+    return m_scrcpy->running() && m_scrcpy->displayId() >= 0;
+}
+
+void SessionControls::back()
+{
+    sendKey(QStringLiteral("KEYCODE_BACK"), tr("Back"));
+}
+
+void SessionControls::home()
+{
+    sendKey(QStringLiteral("KEYCODE_HOME"), tr("Home"));
+}
+
+void SessionControls::sendKey(const QString &keycode, const QString &label)
+{
+    if (!available())
+        return;
+
+    // "input -d <id>" sends the key to that display only.
+    m_adb->runOn(m_scrcpy->serial(),
+                 {QStringLiteral("shell"), QStringLiteral("input"), QStringLiteral("-d"),
+                  QString::number(m_scrcpy->displayId()), QStringLiteral("keyevent"), keycode},
+                 this, [this, label](const AdbClient::Result &r) {
+                     report(label, r.ok() && r.err.trimmed().isEmpty(),
+                            (r.out + QLatin1Char('\n') + r.err).trimmed());
+                 });
+}
+
+void SessionControls::openApp()
+{
+    if (!available())
+        return;
+
+    // Start the exact activity Android Studio launched. A package-only intent
+    // ("-p") fails on launcher activities that lack the DEFAULT category.
+    const QString package = m_scrcpy->package();
+    const QString activity = m_scrcpy->activity();
+    const QStringList target = activity.isEmpty()
+        ? QStringList{QStringLiteral("-p"), package}
+        : QStringList{QStringLiteral("-n"), package + QLatin1Char('/') + activity};
+
+    // This start looks like a Run from Android Studio, so the watcher must skip it.
+    emit openingApp(package);
+
+    QStringList args{QStringLiteral("shell"), QStringLiteral("am"), QStringLiteral("start"),
+                     QStringLiteral("--display"), QString::number(m_scrcpy->displayId()),
+                     QStringLiteral("-a"), QStringLiteral("android.intent.action.MAIN"),
+                     QStringLiteral("-c"), QStringLiteral("android.intent.category.LAUNCHER")};
+    args += target;
+
+    m_adb->runOn(m_scrcpy->serial(), args,
+                 this, [this](const AdbClient::Result &r) {
+                     const QString output = (r.out + QLatin1Char('\n') + r.err).trimmed();
+                     const bool failed = !r.ok() || output.contains(QLatin1String("Error"))
+                                         || output.contains(QLatin1String("Exception"));
+                     report(tr("Open app"), !failed, output);
+                 });
+}
+
+void SessionControls::report(const QString &label, bool ok, const QString &error)
+{
+    if (ok) {
+        setStatus(QString());
+        return;
+    }
+    // Show every output line (adb often puts the real error after the first line).
+    QStringList lines;
+    const QStringList raw = error.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (const QString &line : raw)
+        lines.append(line.trimmed());
+    QString reason = lines.join(QStringLiteral(" | "));
+    if (reason.size() > 400)
+        reason = reason.left(400) + QStringLiteral("...");
+
+    qWarning().noquote() << label << "failed:" << (reason.isEmpty() ? QStringLiteral("(no output)") : reason);
+    setStatus(tr("%1 failed: %2").arg(label, reason.isEmpty() ? tr("unknown error") : reason));
+}
+
+void SessionControls::setStatus(const QString &status)
+{
+    if (status == m_status)
+        return;
+    m_status = status;
+    emit statusChanged();
+}

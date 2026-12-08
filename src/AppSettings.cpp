@@ -1,0 +1,76 @@
+#include "AppSettings.h"
+
+#include <QSettings>
+#include <QtGlobal>
+
+AppSettings::AppSettings(QObject *parent)
+    : QObject(parent)
+{
+    QSettings s;
+    m_adbPath = s.value("adb/path", "adb").toString();
+    m_scrcpyPath = s.value("scrcpy/path", "scrcpy").toString();
+    m_dpi = qBound(72, s.value("scrcpy/dpi", kDefaultDpi).toInt(), 1000);
+    m_width = qBound(100, s.value("scrcpy/width", kDefaultWidth).toInt(), 8000);
+    m_height = qBound(100, s.value("scrcpy/height", kDefaultHeight).toInt(), 8000);
+}
+
+void AppSettings::setAdbPath(const QString &path)
+{
+    // An empty path means "find it in PATH".
+    const QString value = path.trimmed().isEmpty() ? QStringLiteral("adb") : path.trimmed();
+    if (value == m_adbPath)
+        return;
+    m_adbPath = value;
+    QSettings().setValue("adb/path", m_adbPath);
+    emit adbPathChanged();
+}
+
+void AppSettings::setScrcpyPath(const QString &path)
+{
+    const QString value = path.trimmed().isEmpty() ? QStringLiteral("scrcpy") : path.trimmed();
+    if (value == m_scrcpyPath)
+        return;
+    m_scrcpyPath = value;
+    QSettings().setValue("scrcpy/path", m_scrcpyPath);
+    emit scrcpyPathChanged();
+}
+
+void AppSettings::setDpi(int dpi)
+{
+    dpi = qBound(72, dpi, 1000);
+    if (dpi == m_dpi)
+        return;
+    m_dpi = dpi;
+    QSettings().setValue("scrcpy/dpi", m_dpi);
+    emit dpiChanged();
+}
+
+void AppSettings::setWindowWidth(int width)
+{
+    setWindowSize(QSize(width, m_height));
+}
+
+void AppSettings::setWindowHeight(int height)
+{
+    setWindowSize(QSize(m_width, height));
+}
+
+void AppSettings::setWindowSize(const QSize &size)
+{
+    const int width = qBound(100, size.width(), 8000);
+    const int height = qBound(100, size.height(), 8000);
+    if (width == m_width && height == m_height)
+        return;
+    m_width = width;
+    m_height = height;
+    QSettings s;
+    s.setValue("scrcpy/width", m_width);
+    s.setValue("scrcpy/height", m_height);
+    emit windowSizeChanged();
+}
+
+void AppSettings::resetDisplayDefaults()
+{
+    setDpi(kDefaultDpi);
+    setWindowSize(QSize(kDefaultWidth, kDefaultHeight));
+}

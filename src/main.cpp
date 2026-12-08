@@ -1,0 +1,103 @@
+#include <QApplication>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickWindow>
+
+#include "AdbClient.h"
+#include "AppSettings.h"
+#include "DeviceManager.h"
+#include "LaunchPolicy.h"
+#include "LaunchWatcher.h"
+#include "ScrcpyManager.h"
+#include "SessionControls.h"
+#include "TrayController.h"
+#include "Uninstaller.h"
+
+int main(int argc, char *argv[])
+{
+    // QApplication (not QGuiApplication) is required for QSystemTrayIcon.
+    QApplication app(argc, argv);
+    app.setApplicationName("scrcpy-app-test");
+    app.setOrganizationName("ScrcpyAppTest");
+
+    // Closing the window must not quit the app: it lives in the tray.
+    app.setQuitOnLastWindowClosed(false);
+
+    AppSettings appSettings;
+    AdbClient adb;
+    adb.setAdbPath(appSettings.adbPath());
+    DeviceManager deviceManager(&adb);
+    LaunchWatcher launchWatcher(&adb);
+    LaunchPolicy launchPolicy;
+    ScrcpyManager scrcpyManager(&appSettings);
+    Uninstaller uninstaller(&adb, &deviceManager);
+    SessionControls sessionControls(&adb, &scrcpyManager);
+
+    // Watch the launch log of whichever device is selected.
+    QObject::connect(&deviceManager, &DeviceManager::selectedSerialChanged, &launchWatcher,
+                     [&]() { launchWatcher.setSerial(deviceManager.selectedSerial()); });
+
+    // Remember the launched activity first (this connection runs before the policy's).
+    QObject::connect(&launchWatcher, &LaunchWatcher::launchDetected, &scrcpyManager,
+                     [&](const QString &package, const QString &activity) {
+                         scrcpyManager.rememberActivity(package, activity);
+                     });
+
+    // A detected launch goes through the policy: allowed apps open in scrcpy,
+    // ignored ones do nothing, and new ones ask the user first.
+    QObject::connect(&launchWatcher, &LaunchWatcher::launchDetected, &launchPolicy,
+                     [&](const QString &package) { launchPolicy.handleLaunch(package); });
+    QObject::connect(&launchPolicy, &LaunchPolicy::openRequested, &scrcpyManager,
+                     [&](const QString &package) {
+                         scrcpyManager.start(deviceManager.selectedSerial(), package);
+                     });
+    // scrcpy restarts the app itself; the watcher must not treat that as a new Run.
+    QObject::connect(&scrcpyManager, &ScrcpyManager::launching, &launchWatcher,
+                     [&](const QString &package) { launchWatcher.ignoreNextLaunch(package); });
+
+    // Close the scrcpy window first if it is showing the app being uninstalled.
+    QObject::connect(&uninstaller, &Uninstaller::aboutToUninstall, &scrcpyManager,
+                     [&](const QString &package) {
+                         if (scrcpyManager.running() && scrcpyManager.package() == package)
+                             scrcpyManager.stop();
+                     });
+
+    // "Open app" starts the app by hand; the watcher must not treat that as a new Run
+    // (it would restart the whole scrcpy window).
+    QObject::connect(&sessionControls, &SessionControls::openingApp, &launchWatcher,
+                     [&](const QString &package) { launchWatcher.ignoreNextLaunch(package); });
+
+    QQmlApplicationEngine engine;
+    engine.rootContext()->setContextProperty("appSettings", &appSettings);
+    engine.rootContext()->setContextProperty("deviceManager", &deviceManager);
+    engine.rootContext()->setContextProperty("launchWatcher", &launchWatcher);
+    engine.rootContext()->setContextProperty("scrcpyManager", &scrcpyManager);
+    engine.rootContext()->setContextProperty("launchPolicy", &launchPolicy);
+    engine.rootContext()->setContextProperty("uninstaller", &uninstaller);
+    engine.rootContext()->setContextProperty("sessionControls", &sessionControls);
+    QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
+                     &app, []() { QCoreApplication::exit(-1); },
+                     Qt::QueuedConnection);
+    engine.loadFromModule("ScrcpyTest", "Main");
+
+    if (engine.rootObjects().isEmpty())
+        return -1;
+
+    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+    TrayController tray(window);
+    tray.show();
+
+    // A new app needs an answer: pop the window up, or just notify, per the setting.
+    QObject::connect(&launchPolicy, &LaunchPolicy::promptNeeded, &tray,
+                     [&](const QString &package) {
+                         if (launchPolicy.popupWindow())
+                             tray.showWindow();
+                         else
+                             tray.notify(QObject::tr("New app detected"),
+                                         package + QObject::tr("\nClick to allow or ignore it."));
+                     });
+
+    deviceManager.start();
+
+    return app.exec();
+}

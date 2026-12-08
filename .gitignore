@@ -1,0 +1,5 @@
+build/
+spike/build/
+.cache/
+*.user
+compile_commands.json
