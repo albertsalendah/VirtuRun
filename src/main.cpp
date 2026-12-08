@@ -2,6 +2,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
+#include <QTimer>
 
 #include "AdbClient.h"
 #include "AppSettings.h"
@@ -17,8 +18,8 @@ int main(int argc, char *argv[])
 {
     // QApplication (not QGuiApplication) is required for QSystemTrayIcon.
     QApplication app(argc, argv);
-    app.setApplicationName("scrcpy-app-test");
-    app.setOrganizationName("ScrcpyAppTest");
+    app.setApplicationName("virturun");
+    app.setOrganizationName("VirtuRun");
 
     // Closing the window must not quit the app: it lives in the tray.
     app.setQuitOnLastWindowClosed(false);
@@ -78,7 +79,7 @@ int main(int argc, char *argv[])
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
                      &app, []() { QCoreApplication::exit(-1); },
                      Qt::QueuedConnection);
-    engine.loadFromModule("ScrcpyTest", "Main");
+    engine.loadFromModule("VirtuRun", "Main");
 
     if (engine.rootObjects().isEmpty())
         return -1;
@@ -86,6 +87,11 @@ int main(int argc, char *argv[])
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     TrayController tray(window);
     tray.show();
+    // No window opens at start, so tell the user the app is running.
+    QTimer::singleShot(1000, &tray, [&]() {
+        tray.notify(QObject::tr("VirtuRun is running"),
+                    QObject::tr("It runs in the system tray. Click the tray icon to open the window."));
+    });
 
     // A new app needs an answer: pop the window up, or just notify, per the setting.
     QObject::connect(&launchPolicy, &LaunchPolicy::promptNeeded, &tray,

@@ -3,10 +3,10 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 ApplicationWindow {
-    visible: true
+    visible: false
     width: 560
     height: 520
-    title: "Scrcpy App Test"
+    title: "VirtuRun"
 
     SystemPalette { id: pal }
 

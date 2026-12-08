@@ -17,6 +17,9 @@ public:
     // Brings the main window to the front.
     void showWindow();
 
+    // Tray click: hides the window if it is showing, otherwise brings it to the front.
+    void toggleWindow();
+
     // Shows a tray notification; clicking it opens the main window.
     void notify(const QString &title, const QString &message);
 

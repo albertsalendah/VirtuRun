@@ -24,7 +24,7 @@ TrayController::TrayController(QWindow *window, QObject *parent)
     : QObject(parent), m_window(window)
 {
     m_tray.setIcon(QIcon::fromTheme("smartphone", makeFallbackIcon()));
-    m_tray.setToolTip("Scrcpy App Test");
+    m_tray.setToolTip("VirtuRun");
 
     QAction *showAction = m_menu.addAction("Show window");
     connect(showAction, &QAction::triggered, this, &TrayController::showWindow);
@@ -41,7 +41,7 @@ TrayController::TrayController(QWindow *window, QObject *parent)
     connect(&m_tray, &QSystemTrayIcon::activated, this,
             [this](QSystemTrayIcon::ActivationReason reason) {
                 if (reason == QSystemTrayIcon::Trigger)
-                    showWindow();
+                    toggleWindow();
             });
 }
 
@@ -57,7 +57,15 @@ void TrayController::notify(const QString &title, const QString &message)
 
 void TrayController::showWindow()
 {
-    m_window->show();
+    m_window->showNormal();
     m_window->raise();
     m_window->requestActivate();
+}
+
+void TrayController::toggleWindow()
+{
+    if (m_window->isVisible())
+        m_window->hide();
+    else
+        showWindow();
 }
