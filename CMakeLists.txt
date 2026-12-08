@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.21)
 project(VirtuRun VERSION 0.1 LANGUAGES CXX)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets Quick)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavcodec libavutil libswscale)
 qt_standard_project_setup(REQUIRES 6.5)
 qt_policy(SET QTP0004 NEW)
 
@@ -11,8 +13,11 @@ qt_add_executable(virturun
     src/AdbClient.h
     src/AppSettings.cpp
     src/AppSettings.h
+    src/ControlMessages.h
     src/DeviceManager.cpp
     src/DeviceManager.h
+    src/H264Decoder.cpp
+    src/H264Decoder.h
     src/LaunchPolicy.cpp
     src/LaunchPolicy.h
     src/LaunchWatcher.cpp
@@ -35,4 +40,5 @@ qt_add_qml_module(virturun
 
 target_link_libraries(virturun PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Quick
+    PkgConfig::FFMPEG
 )
