@@ -331,6 +331,18 @@ ApplicationWindow {
                           + "Restart the app after changing the adb path."
                 }
 
+                Label {
+                    Layout.topMargin: 8
+                    text: "General"
+                    font.bold: true
+                }
+
+                Switch {
+                    text: "Show a notification when the app starts"
+                    checked: appSettings.startupNotification
+                    onToggled: appSettings.startupNotification = checked
+                }
+
                 Item { Layout.fillHeight: true }
             }
         }

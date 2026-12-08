@@ -12,6 +12,7 @@ AppSettings::AppSettings(QObject *parent)
     m_dpi = qBound(72, s.value("scrcpy/dpi", kDefaultDpi).toInt(), 1000);
     m_width = qBound(100, s.value("scrcpy/width", kDefaultWidth).toInt(), 8000);
     m_height = qBound(100, s.value("scrcpy/height", kDefaultHeight).toInt(), 8000);
+    m_startupNotification = s.value("ui/startupNotification", true).toBool();
 }
 
 void AppSettings::setAdbPath(const QString &path)
@@ -73,4 +74,13 @@ void AppSettings::resetDisplayDefaults()
 {
     setDpi(kDefaultDpi);
     setWindowSize(QSize(kDefaultWidth, kDefaultHeight));
+}
+
+void AppSettings::setStartupNotification(bool enabled)
+{
+    if (enabled == m_startupNotification)
+        return;
+    m_startupNotification = enabled;
+    QSettings().setValue("ui/startupNotification", m_startupNotification);
+    emit startupNotificationChanged();
 }

@@ -89,6 +89,8 @@ int main(int argc, char *argv[])
     tray.show();
     // No window opens at start, so tell the user the app is running.
     QTimer::singleShot(1000, &tray, [&]() {
+        if (!appSettings.startupNotification())
+            return;
         tray.notify(QObject::tr("VirtuRun is running"),
                     QObject::tr("It runs in the system tray. Click the tray icon to open the window."));
     });
