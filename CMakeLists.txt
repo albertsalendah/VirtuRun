@@ -41,7 +41,7 @@ qt_add_executable(virturun
 qt_add_qml_module(virturun
     URI VirtuRun
     VERSION 1.0
-    QML_FILES qml/Main.qml
+    QML_FILES qml/Main.qml qml/IconButton.qml
 )
 
 # The scrcpy server (Apache-2.0, see NOTICE) is pushed to the phone at session start.

@@ -15,6 +15,7 @@ AppSettings::AppSettings(QObject *parent)
     m_startupNotification = s.value("ui/startupNotification", true).toBool();
     m_ownClient = s.value("viewer/ownClient", true).toBool();
     m_hideNavigationBar = s.value("viewer/hideNavigationBar", true).toBool();
+    m_autoOpenScreen = s.value("viewer/autoOpenScreen", true).toBool();
 }
 
 void AppSettings::setAdbPath(const QString &path)
@@ -103,4 +104,13 @@ void AppSettings::setHideNavigationBar(bool hide)
     m_hideNavigationBar = hide;
     QSettings().setValue("viewer/hideNavigationBar", m_hideNavigationBar);
     emit hideNavigationBarChanged();
+}
+
+void AppSettings::setAutoOpenScreen(bool enabled)
+{
+    if (enabled == m_autoOpenScreen)
+        return;
+    m_autoOpenScreen = enabled;
+    QSettings().setValue("viewer/autoOpenScreen", m_autoOpenScreen);
+    emit autoOpenScreenChanged();
 }

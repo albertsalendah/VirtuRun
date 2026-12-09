@@ -5,10 +5,30 @@ import QtQuick.Layouts
 ApplicationWindow {
     id: root
 
-    // True while the settings are shown instead of the phone.
-    property bool settingsOpen: false
-    // The phone is shown while a session runs in the own viewer.
-    readonly property bool viewing: scrcpyManager.viewerActive && !settingsOpen
+    // The settings panel at the right edge. Without a session the panel is the whole window.
+    property bool panelOpen: false
+    readonly property int panelWidth: 420
+    readonly property int handleWidth: 18
+
+    // Opens or closes the panel. The window grows or shrinks by the panel's width, so the
+    // phone keeps its size (when the window is maximized the phone gets less room instead).
+    function setPanelOpen(open) {
+        if (open === panelOpen)
+            return
+        panelOpen = open
+        if (!scrcpyManager.viewerActive || visibility !== ApplicationWindow.Windowed)
+            return
+        width = Math.max(200, width + (open ? panelWidth : -panelWidth))
+    }
+
+    // The window shows up with a phone connected and nothing running: show the phone's screen.
+    function maybeOpenScreen() {
+        if (visible && appSettings.autoOpenScreen && appSettings.ownClient && !scrcpyManager.running
+                && deviceManager.selectedSerial !== "" && launchPolicy.pendingPackage === "")
+            scrcpyManager.startScreen(deviceManager.selectedSerial)
+    }
+
+    onVisibleChanged: maybeOpenScreen()
 
     visible: false
     width: 560
@@ -22,13 +42,23 @@ ApplicationWindow {
 
         // A session starts in the own viewer: the window takes the shape of the phone.
         function onViewerStarting() {
-            root.settingsOpen = false
-            root.width = appSettings.windowWidth
+            root.panelOpen = false
+            root.width = appSettings.windowWidth + root.handleWidth
             root.height = appSettings.windowHeight + viewerBar.implicitHeight + viewerBar.Layout.margins * 2
         }
     }
 
-    onViewingChanged: if (viewing) video.forceActiveFocus()
+    Connections {
+        target: scrcpyManager
+
+        function onViewerShown() { video.forceActiveFocus() }
+    }
+
+    Connections {
+        target: deviceManager
+
+        function onSelectedSerialChanged() { root.maybeOpenScreen() }
+    }
 
     // Asks before an app is removed from the phone.
     Dialog {
@@ -137,7 +167,7 @@ ApplicationWindow {
                 Label {
                     Layout.fillWidth: true
                     opacity: 0.7
-                    text: appList.count + " apps"
+                    text: appList.count + (appList.count === 1 ? " app" : " apps")
                 }
                 Button {
                     text: "Refresh"
@@ -186,23 +216,105 @@ ApplicationWindow {
             }
         }
 
-        StackLayout {
+        RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            currentIndex: root.viewing ? 1 : 0
+            spacing: 0
 
-            // --- Settings page (devices, apps, settings) ---
+            // --- The phone ---
+            ColumnLayout {
+                id: phoneArea
+                clip: true
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                // Without a session the phone takes no room. Widths are used here, not
+                // "visible": a RowLayout reacts to a change of visibility one step late.
+                Layout.minimumWidth: 0
+                Layout.maximumWidth: scrcpyManager.viewerActive ? Number.POSITIVE_INFINITY : 0
+                spacing: 0
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    color: "black"
+
+                    VideoItem {
+                        id: video
+                        objectName: "video"
+                        anchors.fill: parent
+                        cropBottom: scrcpyManager.cropBottom
+                    }
+                }
+
+                RowLayout {
+                    id: viewerBar
+                    Layout.fillWidth: true
+                    Layout.margins: 4
+                    spacing: 2
+
+                    IconButton {
+                        tip: "Back"
+                        path: "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"
+                        enabled: sessionControls.available
+                        onClicked: sessionControls.back()
+                    }
+                    IconButton {
+                        tip: "Home"
+                        path: "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"
+                        enabled: sessionControls.available
+                        onClicked: sessionControls.home()
+                    }
+                    IconButton {
+                        tip: "Open the tested app again"
+                        path: "M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"
+                        enabled: sessionControls.canOpenApp
+                        onClicked: sessionControls.openApp()
+                    }
+                    IconButton {
+                        tip: "Apps"
+                        path: "M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"
+                        enabled: sessionControls.available
+                        onClicked: appsPopup.open()
+                    }
+                    Item { Layout.fillWidth: true }
+                    IconButton {
+                        tip: "Settings"
+                        path: "M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"
+                        onClicked: root.setPanelOpen(!root.panelOpen)
+                    }
+                }
+            }
+
+            // --- The handle at the edge of the phone: opens and closes the panel ---
+            IconButton {
+                clip: true
+                Layout.fillHeight: true
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: scrcpyManager.viewerActive ? root.handleWidth : 0
+                Layout.maximumWidth: scrcpyManager.viewerActive ? root.handleWidth : 0
+                padding: 0
+                tip: root.panelOpen ? "Hide the settings" : "Show the settings"
+                path: root.panelOpen
+                      ? "M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"
+                      : "M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"
+                onClicked: root.setPanelOpen(!root.panelOpen)
+            }
+
+            // --- The settings panel (devices, apps, settings) ---
             Item {
+                id: panel
+                readonly property bool shown: root.panelOpen || !scrcpyManager.viewerActive
+                clip: true
+                Layout.fillHeight: true
+                Layout.fillWidth: !scrcpyManager.viewerActive
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: shown ? root.panelWidth : 0
+                Layout.maximumWidth: shown ? Number.POSITIVE_INFINITY : 0
+
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: 16
                     spacing: 12
-
-                    Button {
-                        text: "◀  Back to the app"
-                        visible: scrcpyManager.viewerActive
-                        onClicked: root.settingsOpen = false
-                    }
 
                     TabBar {
                         id: tabs
@@ -474,6 +586,12 @@ ApplicationWindow {
                                     onToggled: appSettings.hideNavigationBar = checked
                                 }
 
+                                Switch {
+                                    text: "Open the phone's screen when the window opens"
+                                    checked: appSettings.autoOpenScreen
+                                    onToggled: appSettings.autoOpenScreen = checked
+                                }
+
                                 Label {
                                     Layout.topMargin: 8
                                     text: "Programs"
@@ -529,61 +647,6 @@ ApplicationWindow {
                 }
             }
 
-            // --- The phone ---
-            ColumnLayout {
-                spacing: 0
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    color: "black"
-
-                    VideoItem {
-                        id: video
-                        objectName: "video"
-                        anchors.fill: parent
-                        cropBottom: scrcpyManager.cropBottom
-                    }
-                }
-
-                RowLayout {
-                    id: viewerBar
-                    Layout.fillWidth: true
-                    Layout.margins: 4
-                    spacing: 6
-
-                    Button {
-                        text: "Back"
-                        focusPolicy: Qt.NoFocus // keep the keyboard on the phone
-                        enabled: sessionControls.available
-                        onClicked: sessionControls.back()
-                    }
-                    Button {
-                        text: "Home"
-                        focusPolicy: Qt.NoFocus
-                        enabled: sessionControls.available
-                        onClicked: sessionControls.home()
-                    }
-                    Button {
-                        text: "Open app"
-                        focusPolicy: Qt.NoFocus
-                        enabled: sessionControls.canOpenApp
-                        onClicked: sessionControls.openApp()
-                    }
-                    Button {
-                        text: "Apps"
-                        focusPolicy: Qt.NoFocus
-                        enabled: sessionControls.available
-                        onClicked: appsPopup.open()
-                    }
-                    Item { Layout.fillWidth: true }
-                    Button {
-                        text: "Settings"
-                        focusPolicy: Qt.NoFocus
-                        onClicked: root.settingsOpen = true
-                    }
-                }
-            }
         }
     }
 }

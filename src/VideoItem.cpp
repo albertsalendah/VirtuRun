@@ -18,17 +18,25 @@ VideoItem::VideoItem(QQuickItem *parent)
     setAcceptedMouseButtons(Qt::AllButtons);
     setActiveFocusOnTab(true);
 
-    // Resizing the window is followed by a request for a display of the new size, but only
-    // once the user stops dragging.
+    // Resizing the window is followed by requests for a display of the new size: one every
+    // 100 ms while the user drags, and the last one comes 100 ms after the last change.
     m_resizeTimer.setSingleShot(true);
-    m_resizeTimer.setInterval(150);
+    m_resizeTimer.setInterval(100);
     connect(&m_resizeTimer, &QTimer::timeout, this, [this] {
         if (m_img.isNull())
             return;
         const QSize v = visibleSize();
         const QSize s(qRound(width()), qRound(height()));
-        if (s.width() >= 2 && s.height() >= 2 && (qAbs(v.width() - s.width()) > 1 || qAbs(v.height() - s.height()) > 1))
-            emit sizeRequested(s);
+        if (s.width() < 2 || s.height() < 2)
+            return;
+        if (qAbs(v.width() - s.width()) <= 1 && qAbs(v.height() - s.height()) <= 1) {
+            m_lastRequested = QSize();
+            return;
+        }
+        if (s == m_lastRequested) // asked already; the phone has not answered yet (or cannot)
+            return;
+        m_lastRequested = s;
+        emit sizeRequested(s);
     });
 }
 
@@ -54,6 +62,7 @@ void VideoItem::setFrame(const QImage &image)
     m_dirty = true;
     update();
     if (first) {
+        m_lastRequested = QSize();
         emit hasFrameChanged();
         emit firstFrame();
         m_resizeTimer.start(); // the item may differ from the picture; make the display match
@@ -117,7 +126,8 @@ void VideoItem::geometryChange(const QRectF &newGeometry, const QRectF &oldGeome
 {
     QQuickItem::geometryChange(newGeometry, oldGeometry);
     if (newGeometry.size() != oldGeometry.size() && !m_img.isNull()) {
-        m_resizeTimer.start();
+        if (!m_resizeTimer.isActive()) // not restarted: this is a throttle, not a debounce
+            m_resizeTimer.start();
         update();
     }
 }

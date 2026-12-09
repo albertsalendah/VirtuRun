@@ -37,8 +37,9 @@ public slots:
 signals:
     // A control message to send to the phone (see ControlMessages.h).
     void message(const QByteArray &message);
-    // The item stopped being resized, or the first picture arrived, and the picture does not
-    // have the item's size: ask the phone for a display of this size (the crop is not included).
+    // The item has a new size (at most every 100 ms while it is being resized, so the phone's
+    // app follows the drag) or the first picture arrived, and the picture does not have the
+    // item's size: ask the phone for a display of this size (the crop is not included).
     void sizeRequested(const QSize &size);
     void firstFrame();
     void cropBottomChanged();
@@ -66,6 +67,7 @@ private:
     bool m_dirty = false; // a new picture waits to be uploaded
     QTimer m_resizeTimer;
     QPoint m_lastPoint;   // last touch position in the frame
+    QSize m_lastRequested; // the size asked for last; not asked for again until something changes
     int m_crop = 0;
     bool m_touching = false;
 };

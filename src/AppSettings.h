@@ -16,6 +16,7 @@ class AppSettings : public QObject
     Q_PROPERTY(bool startupNotification READ startupNotification WRITE setStartupNotification NOTIFY startupNotificationChanged)
     Q_PROPERTY(bool ownClient READ ownClient WRITE setOwnClient NOTIFY ownClientChanged)
     Q_PROPERTY(bool hideNavigationBar READ hideNavigationBar WRITE setHideNavigationBar NOTIFY hideNavigationBarChanged)
+    Q_PROPERTY(bool autoOpenScreen READ autoOpenScreen WRITE setAutoOpenScreen NOTIFY autoOpenScreenChanged)
 
 public:
     static constexpr int kDefaultDpi = 210;
@@ -44,6 +45,10 @@ public:
     bool hideNavigationBar() const { return m_hideNavigationBar; }
     void setHideNavigationBar(bool hide);
 
+    // Open the phone's screen when the window shows up with a phone connected and nothing running.
+    bool autoOpenScreen() const { return m_autoOpenScreen; }
+    void setAutoOpenScreen(bool enabled);
+
     int windowWidth() const { return m_width; }
     void setWindowWidth(int width);
     int windowHeight() const { return m_height; }
@@ -61,6 +66,7 @@ signals:
     void startupNotificationChanged();
     void ownClientChanged();
     void hideNavigationBarChanged();
+    void autoOpenScreenChanged();
     void windowSizeChanged();
 
 private:
@@ -70,6 +76,7 @@ private:
     bool m_startupNotification = true;
     bool m_ownClient = true;
     bool m_hideNavigationBar = true;
+    bool m_autoOpenScreen = true;
     int m_width = kDefaultWidth;
     int m_height = kDefaultHeight;
 };
