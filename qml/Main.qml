@@ -48,6 +48,106 @@ ApplicationWindow {
         }
     }
 
+    // Any app of the phone, started on the virtual display (so it opens in the viewer).
+    Popup {
+        id: appsPopup
+
+        parent: Overlay.overlay
+        modal: true
+        focus: true
+        padding: 12
+        width: Math.min(parent.width - 24, 420)
+        height: Math.min(parent.height - 24, 560)
+        x: (parent.width - width) / 2
+        y: (parent.height - height) / 2
+
+        onOpened: {
+            searchField.text = ""
+            appLister.filter = ""
+            appLister.load()
+            searchField.forceActiveFocus()
+        }
+        onClosed: video.forceActiveFocus()
+
+        function start(pkg) {
+            sessionControls.startApp(pkg)
+            close()
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 8
+
+            TextField {
+                id: searchField
+                Layout.fillWidth: true
+                placeholderText: "Search apps"
+                onTextChanged: appLister.filter = text
+                // Enter starts the first match.
+                onAccepted: if (appLister.apps.length > 0) appsPopup.start(appLister.apps[0].package)
+            }
+
+            Label {
+                Layout.fillWidth: true
+                visible: appLister.loading
+                opacity: 0.7
+                text: "Loading the apps of the phone..."
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                visible: appLister.error !== ""
+                text: appLister.error
+            }
+
+            ListView {
+                id: appList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: appLister.apps
+                ScrollBar.vertical: ScrollBar {}
+
+                delegate: ItemDelegate {
+                    required property var modelData
+
+                    width: ListView.view.width
+                    onClicked: appsPopup.start(modelData.package)
+
+                    contentItem: ColumnLayout {
+                        spacing: 0
+                        Label {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: modelData.name
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            elide: Text.ElideMiddle
+                            opacity: 0.6
+                            font.pixelSize: 11
+                            text: modelData.package
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Label {
+                    Layout.fillWidth: true
+                    opacity: 0.7
+                    text: appList.count + " apps"
+                }
+                Button {
+                    text: "Refresh"
+                    enabled: !appLister.loading
+                    onClicked: appLister.refresh()
+                }
+            }
+        }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -121,10 +221,20 @@ ApplicationWindow {
                         ColumnLayout {
                             spacing: 12
 
-                            Label {
+                            RowLayout {
                                 Layout.fillWidth: true
-                                wrapMode: Text.WordWrap
-                                text: deviceManager.status
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    text: deviceManager.status
+                                }
+                                // The phone's screen in the viewer, without running an app from Android Studio.
+                                Button {
+                                    text: "Open screen"
+                                    enabled: deviceManager.selectedSerial !== "" && !scrcpyManager.running
+                                    onClicked: scrcpyManager.startScreen(deviceManager.selectedSerial)
+                                }
                             }
 
                             Label {
@@ -167,7 +277,7 @@ ApplicationWindow {
                                 }
                                 Button {
                                     text: "Open app"
-                                    enabled: sessionControls.available
+                                    enabled: sessionControls.canOpenApp
                                     onClicked: sessionControls.openApp()
                                 }
                                 Item { Layout.fillWidth: true }
@@ -457,8 +567,14 @@ ApplicationWindow {
                     Button {
                         text: "Open app"
                         focusPolicy: Qt.NoFocus
-                        enabled: sessionControls.available
+                        enabled: sessionControls.canOpenApp
                         onClicked: sessionControls.openApp()
+                    }
+                    Button {
+                        text: "Apps"
+                        focusPolicy: Qt.NoFocus
+                        enabled: sessionControls.available
+                        onClicked: appsPopup.open()
                     }
                     Item { Layout.fillWidth: true }
                     Button {

@@ -39,7 +39,7 @@ public:
     bool viewerActive() const { return m_conn != nullptr; }
     int cropBottom() const { return m_crop; }
     QString status() const { return m_status; }
-    // The app of the current (or last) session.
+    // The app of the current (or last) session; empty for a screen-only session.
     QString package() const { return m_package; }
     // Serial the current session runs on, and its virtual display (-1 if unknown;
     // only known in scrcpy program mode).
@@ -58,8 +58,15 @@ public:
     // Own viewer: the control connection is up and messages can be sent.
     bool controlAvailable() const;
 
+    // Shows `package` on a virtual display of the phone.
     Q_INVOKABLE void start(const QString &serial, const QString &package);
+    // Shows the virtual display's home screen, without starting an app (package() is empty then).
+    Q_INVOKABLE void startScreen(const QString &serial);
     Q_INVOKABLE void stop();
+
+    // The scrcpy server file, unpacked from the program into the cache folder (adb can only
+    // push a real file). Empty if that failed.
+    static QString prepareServerFile();
 
     // Own viewer: sends a control message (see ControlMessages.h). False if there is no session.
     bool sendControl(const QByteArray &message);
@@ -94,11 +101,11 @@ private:
         QString package;
     };
 
+    void begin(const Request &request);
     void startNow(const Request &request);
     void startProgram(const Request &request);
     void startOwn(const Request &request);
     void onConnectionFinished(ScrcpyConnection *conn);
-    QString prepareServerFile();
     void handleOutput(const QString &line);
     void saveSize();
     void setStatus(const QString &status);

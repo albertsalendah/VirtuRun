@@ -5,6 +5,7 @@
 #include <QTimer>
 
 #include "AdbClient.h"
+#include "AppLister.h"
 #include "AppSettings.h"
 #include "DeviceManager.h"
 #include "LaunchPolicy.h"
@@ -34,6 +35,7 @@ int main(int argc, char *argv[])
     ScrcpyManager scrcpyManager(&appSettings);
     Uninstaller uninstaller(&adb, &deviceManager);
     SessionControls sessionControls(&adb, &scrcpyManager);
+    AppLister appLister(&adb, &deviceManager);
 
     // Watch the launch log of whichever device is selected.
     QObject::connect(&deviceManager, &DeviceManager::selectedSerialChanged, &launchWatcher,
@@ -77,6 +79,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("launchPolicy", &launchPolicy);
     engine.rootContext()->setContextProperty("uninstaller", &uninstaller);
     engine.rootContext()->setContextProperty("sessionControls", &sessionControls);
+    engine.rootContext()->setContextProperty("appLister", &appLister);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
                      &app, []() { QCoreApplication::exit(-1); },
                      Qt::QueuedConnection);

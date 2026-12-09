@@ -58,13 +58,15 @@ ScrcpyManager::~ScrcpyManager()
 QStringList ScrcpyManager::buildArgs(const QString &serial, const QString &package,
                                      const QSize &size, int dpi)
 {
-    return {
+    QStringList args{
         QStringLiteral("-s"), serial,
         QStringLiteral("--new-display=%1x%2/%3").arg(size.width()).arg(size.height()).arg(dpi),
         QStringLiteral("-x"), // resize the virtual display with the window
-        QStringLiteral("--window-title=") + package,
-        QStringLiteral("--start-app=+") + package, // "+" force-stops the app first
+        QStringLiteral("--window-title=") + (package.isEmpty() ? QStringLiteral("VirtuRun") : package),
     };
+    if (!package.isEmpty())
+        args << QStringLiteral("--start-app=+") + package; // "+" force-stops the app first
+    return args;
 }
 
 bool ScrcpyManager::controlAvailable() const
@@ -76,14 +78,25 @@ void ScrcpyManager::start(const QString &serial, const QString &package)
 {
     if (serial.isEmpty() || package.isEmpty())
         return;
+    begin({serial, package});
+}
 
+void ScrcpyManager::startScreen(const QString &serial)
+{
+    if (serial.isEmpty())
+        return;
+    begin({serial, QString()});
+}
+
+void ScrcpyManager::begin(const Request &request)
+{
     // Restart: stop the open session first, then start the new one when it ends.
     if (running()) {
-        m_pending = Request{serial, package};
+        m_pending = request;
         stop();
         return;
     }
-    startNow({serial, package});
+    startNow(request);
 }
 
 void ScrcpyManager::stop()
@@ -107,7 +120,8 @@ void ScrcpyManager::startNow(const Request &request)
     m_buffer.clear();
     m_tail.clear();
 
-    emit launching(request.package);
+    if (!request.package.isEmpty())
+        emit launching(request.package);
 
     if (m_settings->ownClient())
         startOwn(request);
@@ -127,7 +141,8 @@ void ScrcpyManager::startProgram(const Request &request)
     proc->setProcessChannelMode(QProcess::MergedChannels);
 
     connect(proc, &QProcess::started, this, [this]() {
-        setStatus(tr("Showing %1 in scrcpy.").arg(m_package));
+        setStatus(m_package.isEmpty() ? tr("Showing the phone screen in scrcpy.")
+                                      : tr("Showing %1 in scrcpy.").arg(m_package));
     });
     connect(proc, &QProcess::readyReadStandardOutput, this, [this, proc]() {
         m_buffer += proc->readAllStandardOutput();
@@ -171,7 +186,8 @@ void ScrcpyManager::startProgram(const Request &request)
                 }
             });
 
-    setStatus(tr("Starting scrcpy for %1...").arg(request.package));
+    setStatus(request.package.isEmpty() ? tr("Starting scrcpy...")
+                                        : tr("Starting scrcpy for %1...").arg(request.package));
     proc->start(scrcpyPath, buildArgs(request.serial, request.package, size, dpi));
     emit runningChanged();
 }
@@ -213,8 +229,8 @@ void ScrcpyManager::saveSize()
 }
 
 // ---------------------------------------------------------------- own viewer mode
-// The scrcpy server file is part of the program (a Qt resource). adb can only push a real
-// file, so it is unpacked once into the cache folder.
+// The scrcpy server file is part of the program (a Qt resource). It is unpacked once into
+// the cache folder.
 QString ScrcpyManager::prepareServerFile()
 {
     QFile resource(QStringLiteral(":/scrcpy/scrcpy-server"));
@@ -274,7 +290,8 @@ void ScrcpyManager::startOwn(const Request &request)
             return;
         if (!m_gotFrame) {
             m_gotFrame = true;
-            setStatus(tr("Showing %1 in VirtuRun.").arg(m_package));
+            setStatus(m_package.isEmpty() ? tr("Showing the phone screen in VirtuRun.")
+                                          : tr("Showing %1 in VirtuRun.").arg(m_package));
             emit viewerShown();
         }
         emit frame(image);
@@ -283,12 +300,18 @@ void ScrcpyManager::startOwn(const Request &request)
         if (conn != m_conn)
             return;
         emit controlAvailableChanged();
-        // "+" force-stops the app first, so it starts fresh on the new display.
-        conn->send(ControlMessage::startApp(QLatin1Char('+') + m_package));
+        if (m_package.isEmpty()) {
+            // Nothing to start: show the display's home screen (an empty display sends no picture).
+            conn->send(ControlMessage::key(ControlMessage::Down, ControlMessage::KeyHome));
+            conn->send(ControlMessage::key(ControlMessage::Up, ControlMessage::KeyHome));
+        } else {
+            // "+" force-stops the app first, so it starts fresh on the new display.
+            conn->send(ControlMessage::startApp(QLatin1Char('+') + m_package));
+        }
     });
     connect(conn, &QThread::finished, this, [this, conn]() { onConnectionFinished(conn); });
 
-    setStatus(tr("Starting %1...").arg(request.package));
+    setStatus(request.package.isEmpty() ? tr("Starting...") : tr("Starting %1...").arg(request.package));
     conn->start();
     emit runningChanged();
 }

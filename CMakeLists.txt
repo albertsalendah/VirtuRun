@@ -11,6 +11,8 @@ qt_add_executable(virturun
     src/main.cpp
     src/AdbClient.cpp
     src/AdbClient.h
+    src/AppLister.cpp
+    src/AppLister.h
     src/AppSettings.cpp
     src/AppSettings.h
     src/ControlMessages.h

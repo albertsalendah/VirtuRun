@@ -21,6 +21,11 @@ bool SessionControls::available() const
     return m_scrcpy->viewerActive() ? m_scrcpy->controlAvailable() : m_scrcpy->displayId() >= 0;
 }
 
+bool SessionControls::canOpenApp() const
+{
+    return available() && !m_scrcpy->package().isEmpty();
+}
+
 void SessionControls::back()
 {
     if (m_scrcpy->viewerActive())
@@ -60,9 +65,21 @@ void SessionControls::sendKey(const QString &keycode, const QString &label)
                  });
 }
 
+void SessionControls::startApp(const QString &package)
+{
+    if (package.isEmpty() || !available() || !m_scrcpy->viewerActive())
+        return;
+    // This start looks like a Run from Android Studio, so the watcher must skip it.
+    emit openingApp(package);
+    if (m_scrcpy->sendControl(ControlMessage::startApp(package)))
+        setStatus(QString());
+    else
+        report(tr("Start app"), false, tr("The phone is not connected."));
+}
+
 void SessionControls::openApp()
 {
-    if (!available())
+    if (!canOpenApp())
         return;
 
     const QString package = m_scrcpy->package();
