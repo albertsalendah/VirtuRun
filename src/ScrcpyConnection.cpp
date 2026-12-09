@@ -20,7 +20,6 @@ const QString kRemoteJar = QStringLiteral("/data/local/tmp/virturun-server.jar")
 constexpr int kAdbTimeoutMs = 15000;
 constexpr int kVideoAcceptMs = 15000;
 constexpr int kControlAcceptMs = 5000;
-constexpr int kIdleLimitMs = 60000; // no data at all for this long: the stream is dead
 } // namespace
 
 ScrcpyConnection::ScrcpyConnection(const Options &options, QObject *parent)
@@ -183,17 +182,18 @@ QTcpSocket *ScrcpyConnection::accept(QTcpServer &listener, QProcess &server, int
     return nullptr;
 }
 
+// Waits for `length` bytes. A quiet stream is normal (the encoder only sends a picture when
+// something changes, so a phone that is left alone sends nothing for minutes); only a closed
+// connection ends the wait.
 bool ScrcpyConnection::readFully(QTcpSocket *socket, char *buffer, qint64 length)
 {
     qint64 got = 0;
-    int idleMs = 0;
     while (got < length && !m_stop) {
         if (socket->bytesAvailable() == 0 && !socket->waitForReadyRead(200)) {
-            if (socket->state() != QAbstractSocket::ConnectedState || (idleMs += 200) > kIdleLimitMs)
+            if (socket->state() != QAbstractSocket::ConnectedState)
                 return false;
             continue;
         }
-        idleMs = 0;
         const qint64 r = socket->read(buffer + got, length - got);
         if (r < 0)
             return false;
