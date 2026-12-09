@@ -13,6 +13,7 @@
 #include "SessionControls.h"
 #include "TrayController.h"
 #include "Uninstaller.h"
+#include "VideoItem.h"
 
 int main(int argc, char *argv[])
 {
@@ -87,6 +88,7 @@ int main(int argc, char *argv[])
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     TrayController tray(window);
     tray.show();
+
     // No window opens at start, so tell the user the app is running.
     QTimer::singleShot(1000, &tray, [&]() {
         if (!appSettings.startupNotification())
@@ -94,6 +96,19 @@ int main(int argc, char *argv[])
         tray.notify(QObject::tr("VirtuRun is running"),
                     QObject::tr("It runs in the system tray. Click the tray icon to open the window."));
     });
+
+    // The phone's picture goes straight from the session to the video item (not through QML),
+    // and the item's mouse and keyboard input goes straight back.
+    auto *video = window->findChild<VideoItem *>(QStringLiteral("video"));
+    if (video) {
+        QObject::connect(&scrcpyManager, &ScrcpyManager::frame, video, &VideoItem::setFrame);
+        QObject::connect(&scrcpyManager, &ScrcpyManager::sessionEnded, video, &VideoItem::clear);
+        QObject::connect(video, &VideoItem::message, &scrcpyManager, &ScrcpyManager::sendControl);
+        QObject::connect(video, &VideoItem::sizeRequested, &scrcpyManager,
+                         &ScrcpyManager::requestDisplaySize);
+    }
+    // Run in Android Studio: the window comes up as soon as the app is on screen.
+    QObject::connect(&scrcpyManager, &ScrcpyManager::viewerShown, &tray, &TrayController::showWindow);
 
     // A new app needs an answer: pop the window up, or just notify, per the setting.
     QObject::connect(&launchPolicy, &LaunchPolicy::promptNeeded, &tray,

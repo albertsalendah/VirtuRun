@@ -42,6 +42,15 @@ qt_add_qml_module(virturun
     QML_FILES qml/Main.qml
 )
 
+# The scrcpy server (Apache-2.0, see NOTICE) is pushed to the phone at session start.
+# Its version must match ScrcpyConnection::kServerVersion.
+qt_add_resources(virturun scrcpy_server
+    PREFIX /scrcpy
+    BASE resources
+    OPTIONS -no-compress
+    FILES resources/scrcpy-server
+)
+
 target_link_libraries(virturun PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Quick Qt6::Network
     PkgConfig::FFMPEG

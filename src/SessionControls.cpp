@@ -1,6 +1,7 @@
 #include "SessionControls.h"
 
 #include "AdbClient.h"
+#include "ControlMessages.h"
 #include "ScrcpyManager.h"
 
 #include <QDebug>
@@ -10,21 +11,38 @@ SessionControls::SessionControls(AdbClient *adb, ScrcpyManager *scrcpy, QObject 
 {
     connect(scrcpy, &ScrcpyManager::runningChanged, this, &SessionControls::availableChanged);
     connect(scrcpy, &ScrcpyManager::displayIdChanged, this, &SessionControls::availableChanged);
+    connect(scrcpy, &ScrcpyManager::controlAvailableChanged, this, &SessionControls::availableChanged);
 }
 
 bool SessionControls::available() const
 {
-    return m_scrcpy->running() && m_scrcpy->displayId() >= 0;
+    if (!m_scrcpy->running())
+        return false;
+    return m_scrcpy->viewerActive() ? m_scrcpy->controlAvailable() : m_scrcpy->displayId() >= 0;
 }
 
 void SessionControls::back()
 {
-    sendKey(QStringLiteral("KEYCODE_BACK"), tr("Back"));
+    if (m_scrcpy->viewerActive())
+        sendViewerKey(ControlMessage::KeyBack);
+    else
+        sendKey(QStringLiteral("KEYCODE_BACK"), tr("Back"));
 }
 
 void SessionControls::home()
 {
-    sendKey(QStringLiteral("KEYCODE_HOME"), tr("Home"));
+    if (m_scrcpy->viewerActive())
+        sendViewerKey(ControlMessage::KeyHome);
+    else
+        sendKey(QStringLiteral("KEYCODE_HOME"), tr("Home"));
+}
+
+void SessionControls::sendViewerKey(quint32 androidKeyCode)
+{
+    if (!available())
+        return;
+    m_scrcpy->sendControl(ControlMessage::key(ControlMessage::Down, androidKeyCode));
+    m_scrcpy->sendControl(ControlMessage::key(ControlMessage::Up, androidKeyCode));
 }
 
 void SessionControls::sendKey(const QString &keycode, const QString &label)
@@ -47,16 +65,26 @@ void SessionControls::openApp()
     if (!available())
         return;
 
+    const QString package = m_scrcpy->package();
+
+    // This start looks like a Run from Android Studio, so the watcher must skip it.
+    emit openingApp(package);
+
+    if (m_scrcpy->viewerActive()) {
+        // Without the "+" prefix the server starts the app, or brings it to the front.
+        if (!m_scrcpy->sendControl(ControlMessage::startApp(package)))
+            report(tr("Open app"), false, tr("The phone is not connected."));
+        else
+            setStatus(QString());
+        return;
+    }
+
     // Start the exact activity Android Studio launched. A package-only intent
     // ("-p") fails on launcher activities that lack the DEFAULT category.
-    const QString package = m_scrcpy->package();
     const QString activity = m_scrcpy->activity();
     const QStringList target = activity.isEmpty()
         ? QStringList{QStringLiteral("-p"), package}
         : QStringList{QStringLiteral("-n"), package + QLatin1Char('/') + activity};
-
-    // This start looks like a Run from Android Studio, so the watcher must skip it.
-    emit openingApp(package);
 
     QStringList args{QStringLiteral("shell"), QStringLiteral("am"), QStringLiteral("start"),
                      QStringLiteral("--display"), QString::number(m_scrcpy->displayId()),

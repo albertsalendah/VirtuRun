@@ -6,8 +6,9 @@
 class AdbClient;
 class ScrcpyManager;
 
-// Back, Home and "open app" buttons for the app shown in the scrcpy window.
-// They are sent to the session's virtual display, not to the phone's own screen.
+// Back, Home and "open app" buttons for the app shown in the session.
+// In the own viewer they go through the control connection; with the scrcpy program they
+// are sent with adb to the session's virtual display, not to the phone's own screen.
 class SessionControls : public QObject
 {
     Q_OBJECT
@@ -17,7 +18,7 @@ class SessionControls : public QObject
 public:
     SessionControls(AdbClient *adb, ScrcpyManager *scrcpy, QObject *parent = nullptr);
 
-    // True while a scrcpy session with a known virtual display is running.
+    // True while a session is running and its display can be controlled.
     bool available() const;
     QString status() const { return m_status; }
 
@@ -34,6 +35,7 @@ signals:
 
 private:
     void sendKey(const QString &keycode, const QString &label);
+    void sendViewerKey(quint32 androidKeyCode);
     void report(const QString &label, bool ok, const QString &error);
     void setStatus(const QString &status);
 

@@ -13,6 +13,8 @@ AppSettings::AppSettings(QObject *parent)
     m_width = qBound(100, s.value("scrcpy/width", kDefaultWidth).toInt(), 8000);
     m_height = qBound(100, s.value("scrcpy/height", kDefaultHeight).toInt(), 8000);
     m_startupNotification = s.value("ui/startupNotification", true).toBool();
+    m_ownClient = s.value("viewer/ownClient", true).toBool();
+    m_hideNavigationBar = s.value("viewer/hideNavigationBar", true).toBool();
 }
 
 void AppSettings::setAdbPath(const QString &path)
@@ -83,4 +85,22 @@ void AppSettings::setStartupNotification(bool enabled)
     m_startupNotification = enabled;
     QSettings().setValue("ui/startupNotification", m_startupNotification);
     emit startupNotificationChanged();
+}
+
+void AppSettings::setOwnClient(bool enabled)
+{
+    if (enabled == m_ownClient)
+        return;
+    m_ownClient = enabled;
+    QSettings().setValue("viewer/ownClient", m_ownClient);
+    emit ownClientChanged();
+}
+
+void AppSettings::setHideNavigationBar(bool hide)
+{
+    if (hide == m_hideNavigationBar)
+        return;
+    m_hideNavigationBar = hide;
+    QSettings().setValue("viewer/hideNavigationBar", m_hideNavigationBar);
+    emit hideNavigationBarChanged();
 }

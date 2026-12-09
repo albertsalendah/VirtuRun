@@ -14,6 +14,8 @@ class AppSettings : public QObject
     Q_PROPERTY(int windowWidth READ windowWidth WRITE setWindowWidth NOTIFY windowSizeChanged)
     Q_PROPERTY(int windowHeight READ windowHeight WRITE setWindowHeight NOTIFY windowSizeChanged)
     Q_PROPERTY(bool startupNotification READ startupNotification WRITE setStartupNotification NOTIFY startupNotificationChanged)
+    Q_PROPERTY(bool ownClient READ ownClient WRITE setOwnClient NOTIFY ownClientChanged)
+    Q_PROPERTY(bool hideNavigationBar READ hideNavigationBar WRITE setHideNavigationBar NOTIFY hideNavigationBarChanged)
 
 public:
     static constexpr int kDefaultDpi = 210;
@@ -34,6 +36,14 @@ public:
     bool startupNotification() const { return m_startupNotification; }
     void setStartupNotification(bool enabled);
 
+    // Show the app in VirtuRun's own viewer (true) or in a window of the scrcpy program (false).
+    bool ownClient() const { return m_ownClient; }
+    void setOwnClient(bool enabled);
+
+    // Cut the virtual display's navigation bar out of the picture (own viewer only).
+    bool hideNavigationBar() const { return m_hideNavigationBar; }
+    void setHideNavigationBar(bool hide);
+
     int windowWidth() const { return m_width; }
     void setWindowWidth(int width);
     int windowHeight() const { return m_height; }
@@ -49,6 +59,8 @@ signals:
     void scrcpyPathChanged();
     void dpiChanged();
     void startupNotificationChanged();
+    void ownClientChanged();
+    void hideNavigationBarChanged();
     void windowSizeChanged();
 
 private:
@@ -56,6 +68,8 @@ private:
     QString m_scrcpyPath;
     int m_dpi = kDefaultDpi;
     bool m_startupNotification = true;
+    bool m_ownClient = true;
+    bool m_hideNavigationBar = true;
     int m_width = kDefaultWidth;
     int m_height = kDefaultHeight;
 };

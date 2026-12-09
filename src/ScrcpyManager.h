@@ -1,6 +1,8 @@
 #pragma once
 
+#include <QByteArray>
 #include <QHash>
+#include <QImage>
 #include <QObject>
 #include <QSize>
 #include <QString>
@@ -11,24 +13,36 @@
 
 class AppSettings;
 class QProcess;
+class ScrcpyConnection;
 
-// Runs scrcpy on a virtual display for one app. Starting while a session is
-// open restarts it, reusing the window size of the previous session.
+// Shows one app on a virtual display of the phone. Two ways, chosen by the "own viewer"
+// setting when a session starts:
+//  - own viewer: VirtuRun's ScrcpyConnection; pictures come out of frame() and input goes
+//    in through sendControl() (the window is a VideoItem wired up in main.cpp).
+//  - scrcpy program: a window of the scrcpy program.
+// Starting while a session is open restarts it, reusing the window size of the previous session.
 class ScrcpyManager : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
+    // True while a session runs in the own viewer (not in a scrcpy program window).
+    Q_PROPERTY(bool viewerActive READ viewerActive NOTIFY runningChanged)
+    // Rows cut off the bottom of every picture (the navigation bar) in the current own-viewer session.
+    Q_PROPERTY(int cropBottom READ cropBottom NOTIFY cropBottomChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
 
 public:
     explicit ScrcpyManager(AppSettings *settings, QObject *parent = nullptr);
     ~ScrcpyManager() override;
 
-    bool running() const { return m_proc != nullptr; }
+    bool running() const { return m_proc != nullptr || m_conn != nullptr; }
+    bool viewerActive() const { return m_conn != nullptr; }
+    int cropBottom() const { return m_crop; }
     QString status() const { return m_status; }
     // The app of the current (or last) session.
     QString package() const { return m_package; }
-    // Serial the current session runs on, and its virtual display (-1 if unknown).
+    // Serial the current session runs on, and its virtual display (-1 if unknown;
+    // only known in scrcpy program mode).
     QString serial() const { return m_serial; }
 
     // Remembers which activity Android Studio launched for a package, so the
@@ -41,18 +55,38 @@ public:
     QString activity() const { return m_activities.value(m_package); }
     int displayId() const { return m_displayId; }
 
+    // Own viewer: the control connection is up and messages can be sent.
+    bool controlAvailable() const;
+
     Q_INVOKABLE void start(const QString &serial, const QString &package);
     Q_INVOKABLE void stop();
+
+    // Own viewer: sends a control message (see ControlMessages.h). False if there is no session.
+    bool sendControl(const QByteArray &message);
+    // Own viewer: the view has this size now. It is remembered for the next start and the
+    // phone's display follows.
+    void requestDisplaySize(const QSize &viewSize);
 
     static QStringList buildArgs(const QString &serial, const QString &package,
                                  const QSize &size, int dpi);
 
 signals:
-    // Emitted just before scrcpy starts the app, so the launch it causes can be ignored.
+    // Emitted just before the app is started, so the launch it causes can be ignored.
     void launching(const QString &package);
     void runningChanged();
     void displayIdChanged();
     void statusChanged();
+
+    // Own viewer:
+    // A session is about to start: the window should take the shape of the phone.
+    void viewerStarting();
+    // The first picture of the session arrived.
+    void viewerShown();
+    void frame(const QImage &image);
+    // The session is over: the picture is stale.
+    void sessionEnded();
+    void controlAvailableChanged();
+    void cropBottomChanged();
 
 private:
     struct Request {
@@ -61,19 +95,29 @@ private:
     };
 
     void startNow(const Request &request);
+    void startProgram(const Request &request);
+    void startOwn(const Request &request);
+    void onConnectionFinished(ScrcpyConnection *conn);
+    QString prepareServerFile();
     void handleOutput(const QString &line);
     void saveSize();
     void setStatus(const QString &status);
     void setDisplayId(int id);
+    void setCrop(int px);
 
     AppSettings *m_settings;
     QProcess *m_proc = nullptr;
+    ScrcpyConnection *m_conn = nullptr;
     QTimer m_killTimer;
+    QTimer m_resetTimer; // own viewer: asks for a fresh picture after Back
     std::optional<Request> m_pending;
     QString m_package;
     QString m_serial;
     QHash<QString, QString> m_activities;
     int m_displayId = -1;
+    int m_crop = 0;
+    bool m_gotFrame = false;
+    QString m_failure; // why the own-viewer session failed, if it did
     QSize m_lastSize;
     QByteArray m_buffer;
     QStringList m_tail; // last output lines, for error messages

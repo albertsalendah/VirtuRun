@@ -1,12 +1,20 @@
 #include "ScrcpyManager.h"
 
 #include "AppSettings.h"
+#include "ControlMessages.h"
+#include "ScrcpyConnection.h"
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QStandardPaths>
 
 namespace {
 constexpr int kStopTimeoutMs = 3000;
+// The Android navigation bar is 48 dp high.
+constexpr int kNavigationBarDp = 48;
 } // namespace
 
 ScrcpyManager::ScrcpyManager(AppSettings *settings, QObject *parent)
@@ -19,10 +27,27 @@ ScrcpyManager::ScrcpyManager(AppSettings *settings, QObject *parent)
         if (m_proc)
             m_proc->kill();
     });
+
+    // Back on the app's root screen closes the app and leaves the display empty. The encoder
+    // only sends a picture when something changes, so the viewer would keep showing the old
+    // one until it asks for a fresh picture.
+    m_resetTimer.setSingleShot(true);
+    m_resetTimer.setInterval(400);
+    connect(&m_resetTimer, &QTimer::timeout, this, [this]() {
+        if (m_conn)
+            m_conn->send(ControlMessage::resetVideo());
+    });
 }
 
 ScrcpyManager::~ScrcpyManager()
 {
+    if (m_conn) {
+        m_conn->disconnect(this);
+        m_conn->stop();
+        m_conn->wait(8000);
+        delete m_conn;
+        m_conn = nullptr;
+    }
     if (m_proc) {
         m_proc->disconnect(this);
         m_proc->kill();
@@ -42,13 +67,18 @@ QStringList ScrcpyManager::buildArgs(const QString &serial, const QString &packa
     };
 }
 
+bool ScrcpyManager::controlAvailable() const
+{
+    return m_conn && m_conn->controlConnected();
+}
+
 void ScrcpyManager::start(const QString &serial, const QString &package)
 {
     if (serial.isEmpty() || package.isEmpty())
         return;
 
     // Restart: stop the open session first, then start the new one when it ends.
-    if (m_proc) {
+    if (running()) {
         m_pending = Request{serial, package};
         stop();
         return;
@@ -58,6 +88,10 @@ void ScrcpyManager::start(const QString &serial, const QString &package)
 
 void ScrcpyManager::stop()
 {
+    if (m_conn) {
+        m_conn->stop(); // finished() follows
+        return;
+    }
     if (!m_proc)
         return;
     m_proc->terminate();
@@ -66,10 +100,6 @@ void ScrcpyManager::stop()
 
 void ScrcpyManager::startNow(const Request &request)
 {
-    const QString scrcpyPath = m_settings->scrcpyPath();
-    const QSize size = m_settings->windowSize();
-    const int dpi = m_settings->dpi();
-
     m_package = request.package;
     m_serial = request.serial;
     setDisplayId(-1);
@@ -78,6 +108,19 @@ void ScrcpyManager::startNow(const Request &request)
     m_tail.clear();
 
     emit launching(request.package);
+
+    if (m_settings->ownClient())
+        startOwn(request);
+    else
+        startProgram(request);
+}
+
+// ---------------------------------------------------------------- scrcpy program mode
+void ScrcpyManager::startProgram(const Request &request)
+{
+    const QString scrcpyPath = m_settings->scrcpyPath();
+    const QSize size = m_settings->windowSize();
+    const int dpi = m_settings->dpi();
 
     auto *proc = new QProcess(this);
     m_proc = proc;
@@ -169,6 +212,124 @@ void ScrcpyManager::saveSize()
     m_settings->setWindowSize(m_lastSize);
 }
 
+// ---------------------------------------------------------------- own viewer mode
+// The scrcpy server file is part of the program (a Qt resource). adb can only push a real
+// file, so it is unpacked once into the cache folder.
+QString ScrcpyManager::prepareServerFile()
+{
+    QFile resource(QStringLiteral(":/scrcpy/scrcpy-server"));
+    if (!resource.exists())
+        return QString();
+
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    QDir().mkpath(dir);
+    const QString path = dir + QStringLiteral("/scrcpy-server-") + QString::fromLatin1(ScrcpyConnection::kServerVersion);
+
+    if (QFileInfo(path).size() == resource.size())
+        return path;
+    QFile::remove(path);
+    return resource.copy(path) ? path : QString();
+}
+
+void ScrcpyManager::startOwn(const Request &request)
+{
+    const QString serverFile = prepareServerFile();
+    if (serverFile.isEmpty()) {
+        setStatus(tr("Could not unpack the scrcpy server file."));
+        return;
+    }
+
+    const int dpi = m_settings->dpi();
+    const QSize size = m_settings->windowSize();
+    setCrop(m_settings->hideNavigationBar() ? int(kNavigationBarDp * dpi / 160.0 + 0.5) : 0);
+
+    ScrcpyConnection::Options opt;
+    opt.adb = m_settings->adbPath();
+    opt.serial = request.serial;
+    opt.serverFile = serverFile;
+    // The picture shows the display without the cropped rows, so the display is that much taller.
+    opt.newDisplay = QStringLiteral("%1x%2/%3")
+                         .arg(size.width() & ~1)
+                         .arg((size.height() + m_crop) & ~1)
+                         .arg(dpi);
+
+    m_gotFrame = false;
+    m_failure.clear();
+    emit viewerStarting();
+
+    auto *conn = new ScrcpyConnection(opt, this);
+    m_conn = conn;
+
+    // These signals come from the connection's thread; the lambdas run in this thread.
+    connect(conn, &ScrcpyConnection::status, this, [this, conn](const QString &text) {
+        if (conn == m_conn && !m_gotFrame)
+            setStatus(text);
+    });
+    connect(conn, &ScrcpyConnection::failed, this, [this, conn](const QString &reason) {
+        if (conn == m_conn)
+            m_failure = reason;
+    });
+    connect(conn, &ScrcpyConnection::frame, this, [this, conn](const QImage &image) {
+        if (conn != m_conn)
+            return;
+        if (!m_gotFrame) {
+            m_gotFrame = true;
+            setStatus(tr("Showing %1 in VirtuRun.").arg(m_package));
+            emit viewerShown();
+        }
+        emit frame(image);
+    });
+    connect(conn, &ScrcpyConnection::controlReady, this, [this, conn]() {
+        if (conn != m_conn)
+            return;
+        emit controlAvailableChanged();
+        // "+" force-stops the app first, so it starts fresh on the new display.
+        conn->send(ControlMessage::startApp(QLatin1Char('+') + m_package));
+    });
+    connect(conn, &QThread::finished, this, [this, conn]() { onConnectionFinished(conn); });
+
+    setStatus(tr("Starting %1...").arg(request.package));
+    conn->start();
+    emit runningChanged();
+}
+
+void ScrcpyManager::onConnectionFinished(ScrcpyConnection *conn)
+{
+    conn->deleteLater();
+    if (conn != m_conn)
+        return;
+
+    m_conn = nullptr;
+    m_resetTimer.stop();
+    setStatus(m_failure.isEmpty() ? tr("No scrcpy session.") : m_failure);
+    emit controlAvailableChanged();
+    emit sessionEnded();
+    emit runningChanged();
+
+    if (m_pending) {
+        const Request next = *m_pending;
+        m_pending.reset();
+        startNow(next);
+    }
+}
+
+bool ScrcpyManager::sendControl(const QByteArray &message)
+{
+    if (!m_conn)
+        return false;
+    if (ControlMessage::isBackRelease(message))
+        m_resetTimer.start();
+    return m_conn->send(message);
+}
+
+void ScrcpyManager::requestDisplaySize(const QSize &viewSize)
+{
+    if (!m_conn)
+        return;
+    m_settings->setWindowSize(viewSize); // the next session opens at this size
+    m_conn->send(ControlMessage::resizeDisplay(QSize(viewSize.width(), viewSize.height() + m_crop)));
+}
+
 void ScrcpyManager::setStatus(const QString &status)
 {
     if (status == m_status)
@@ -183,4 +344,12 @@ void ScrcpyManager::setDisplayId(int id)
         return;
     m_displayId = id;
     emit displayIdChanged();
+}
+
+void ScrcpyManager::setCrop(int px)
+{
+    if (px == m_crop)
+        return;
+    m_crop = px;
+    emit cropBottomChanged();
 }
