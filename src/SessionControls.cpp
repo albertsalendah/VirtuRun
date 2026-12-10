@@ -12,6 +12,7 @@ SessionControls::SessionControls(AdbClient *adb, ScrcpyManager *scrcpy, QObject 
     connect(scrcpy, &ScrcpyManager::runningChanged, this, &SessionControls::availableChanged);
     connect(scrcpy, &ScrcpyManager::displayIdChanged, this, &SessionControls::availableChanged);
     connect(scrcpy, &ScrcpyManager::controlAvailableChanged, this, &SessionControls::availableChanged);
+    connect(scrcpy, &ScrcpyManager::packageChanged, this, &SessionControls::availableChanged);
 }
 
 bool SessionControls::available() const

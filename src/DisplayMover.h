@@ -30,6 +30,9 @@ public:
     // for about three seconds before it gives up.
     void move(const QString &serial, const QString &package, int displayId, Done done);
 
+    // True if the last "am stack list" used the newer "RootTask" wording (Android 12 and later).
+    bool rootTaskFormat() const { return m_rootTaskFormat; }
+
     // Reads the output of "am stack list".
     static Stacks parseStackList(const QString &output, const QString &package, int displayId);
 
@@ -38,4 +41,5 @@ private:
     void moveStacks(const QString &serial, const QList<int> &stacks, int displayId, Done done);
 
     AdbClient *m_adb;
+    bool m_rootTaskFormat = false;
 };

@@ -122,7 +122,7 @@ void ScrcpyManager::stop()
 
 void ScrcpyManager::startNow(const Request &request)
 {
-    m_package = request.package;
+    setPackage(request.package);
     m_serial = request.serial;
     setDisplayId(-1);
     m_lastSize = QSize();
@@ -364,14 +364,42 @@ void ScrcpyManager::attach(const QString &package)
 {
     if (!m_conn || m_displayId < 0)
         return;
-    m_package = package;
+    setPackage(package);
     ScrcpyConnection *conn = m_conn;
     m_mover->move(m_serial, package, m_displayId, [this, conn, package](bool ok, const QString &detail) {
         if (conn != m_conn)
             return;
         qInfo().noquote() << "Move" << package << "to the virtual display:" << (ok ? "done" : "failed") << "-" << detail;
-        if (!ok)
+        if (!ok) {
             startFallback(conn, package);
+            return;
+        }
+        // The start below looks like a Run from Android Studio, so the watcher must skip it.
+        emit launching(package);
+        const auto later = [this, conn](int delayMs, const QByteArray &message) {
+            QTimer::singleShot(delayMs, this, [this, conn, message]() {
+                if (conn == m_conn)
+                    conn->send(message);
+            });
+        };
+        if (m_mover->rootTaskFormat()) {
+            // Newer Android: after the move the picture of the display stays black (or shows the
+            // display's home screen) until something changes on it. What works is what a user
+            // does by hand: Home, then the app again. It is running, so nothing restarts.
+            using namespace ControlMessage;
+            later(300, key(Down, KeyHome));
+            later(350, key(Up, KeyHome));
+            later(1000, startApp(package));
+            later(1500, resetVideo());
+            later(2600, resetVideo());
+        } else {
+            // Bring the app to the front, and ask for fresh pictures (the encoder only sends a
+            // picture when something changes).
+            later(250, ControlMessage::startApp(package));
+            later(500, ControlMessage::resetVideo());
+            later(1000, ControlMessage::startApp(package));
+            later(1600, ControlMessage::resetVideo());
+        }
     });
 }
 
@@ -407,6 +435,14 @@ void ScrcpyManager::setStatus(const QString &status)
         return;
     m_status = status;
     emit statusChanged();
+}
+
+void ScrcpyManager::setPackage(const QString &package)
+{
+    if (package == m_package)
+        return;
+    m_package = package;
+    emit packageChanged();
 }
 
 void ScrcpyManager::setDisplayId(int id)

@@ -52,6 +52,7 @@ void DisplayMover::attempt(const QString &serial, const QString &package, int di
             done(false, QStringLiteral("am stack list is not available: ") + shortOutput(r));
             return;
         }
+        m_rootTaskFormat = r.out.contains(QLatin1String("RootTask id="));
         const Stacks stacks = parseStackList(r.out, package, displayId);
         if (!stacks.toMove.isEmpty()) {
             moveStacks(serial, stacks.toMove, displayId, done);

@@ -85,6 +85,8 @@ signals:
     void runningChanged();
     void displayIdChanged();
     void statusChanged();
+    // The app of the session changed (for example Run was pressed during a screen-only session).
+    void packageChanged();
 
     // Own viewer:
     // A session is about to start: the window should take the shape of the phone.
@@ -113,6 +115,7 @@ private:
     void handleOutput(const QString &line);
     void saveSize();
     void setStatus(const QString &status);
+    void setPackage(const QString &package);
     void setDisplayId(int id);
     void setCrop(int px);
 
