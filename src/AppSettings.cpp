@@ -16,6 +16,7 @@ AppSettings::AppSettings(QObject *parent)
     m_ownClient = s.value("viewer/ownClient", true).toBool();
     m_hideNavigationBar = s.value("viewer/hideNavigationBar", true).toBool();
     m_autoOpenScreen = s.value("viewer/autoOpenScreen", true).toBool();
+    m_keepAttached = s.value("viewer/keepAttached", true).toBool();
 }
 
 void AppSettings::setAdbPath(const QString &path)
@@ -113,4 +114,13 @@ void AppSettings::setAutoOpenScreen(bool enabled)
     m_autoOpenScreen = enabled;
     QSettings().setValue("viewer/autoOpenScreen", m_autoOpenScreen);
     emit autoOpenScreenChanged();
+}
+
+void AppSettings::setKeepAttached(bool enabled)
+{
+    if (enabled == m_keepAttached)
+        return;
+    m_keepAttached = enabled;
+    QSettings().setValue("viewer/keepAttached", m_keepAttached);
+    emit keepAttachedChanged();
 }

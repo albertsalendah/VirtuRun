@@ -592,6 +592,21 @@ ApplicationWindow {
                                     onToggled: appSettings.autoOpenScreen = checked
                                 }
 
+                                Switch {
+                                    text: "Keep Android Studio connected to the app"
+                                    checked: appSettings.keepAttached
+                                    onToggled: appSettings.keepAttached = checked
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    opacity: 0.7
+                                    text: "Moves the app that Android Studio started onto the phone's virtual "
+                                          + "display, so Stop, the debugger and logcat keep working. If the move "
+                                          + "does not work on a phone, the app is restarted there instead."
+                                }
+
                                 Label {
                                     Layout.topMargin: 8
                                     text: "Programs"

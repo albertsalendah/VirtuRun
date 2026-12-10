@@ -2,8 +2,10 @@
 
 #include "AppSettings.h"
 #include "ControlMessages.h"
+#include "DisplayMover.h"
 #include "ScrcpyConnection.h"
 
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -17,8 +19,8 @@ constexpr int kStopTimeoutMs = 3000;
 constexpr int kNavigationBarDp = 48;
 } // namespace
 
-ScrcpyManager::ScrcpyManager(AppSettings *settings, QObject *parent)
-    : QObject(parent), m_settings(settings)
+ScrcpyManager::ScrcpyManager(AppSettings *settings, AdbClient *adb, QObject *parent)
+    : QObject(parent), m_settings(settings), m_mover(new DisplayMover(adb, this))
 {
     // If scrcpy ignores the polite stop request, kill it.
     m_killTimer.setSingleShot(true);
@@ -90,8 +92,15 @@ void ScrcpyManager::startScreen(const QString &serial)
 
 void ScrcpyManager::begin(const Request &request)
 {
-    // Restart: stop the open session first, then start the new one when it ends.
     if (running()) {
+        // Own viewer on the same phone with its display up: the new app is moved into the
+        // open session, which stays as it is (no new window, no restart).
+        if (m_conn && m_settings->keepAttached() && !request.package.isEmpty()
+            && request.serial == m_serial && m_displayId >= 0 && m_conn->controlConnected()) {
+            attach(request.package);
+            return;
+        }
+        // Restart: stop the open session first, then start the new one when it ends.
         m_pending = request;
         stop();
         return;
@@ -271,6 +280,8 @@ void ScrcpyManager::startOwn(const Request &request)
 
     m_gotFrame = false;
     m_failure.clear();
+    m_attachMode = m_settings->keepAttached() && !request.package.isEmpty();
+    m_fallbackPending = false;
     emit viewerStarting();
 
     auto *conn = new ScrcpyConnection(opt, this);
@@ -296,6 +307,13 @@ void ScrcpyManager::startOwn(const Request &request)
         }
         emit frame(image);
     });
+    connect(conn, &ScrcpyConnection::displayCreated, this, [this, conn](int id) {
+        if (conn != m_conn)
+            return;
+        setDisplayId(id);
+        if (m_attachMode)
+            attach(m_package);
+    });
     connect(conn, &ScrcpyConnection::controlReady, this, [this, conn]() {
         if (conn != m_conn)
             return;
@@ -304,8 +322,11 @@ void ScrcpyManager::startOwn(const Request &request)
             // Nothing to start: show the display's home screen (an empty display sends no picture).
             conn->send(ControlMessage::key(ControlMessage::Down, ControlMessage::KeyHome));
             conn->send(ControlMessage::key(ControlMessage::Up, ControlMessage::KeyHome));
-        } else {
+        } else if (!m_attachMode) {
             // "+" force-stops the app first, so it starts fresh on the new display.
+            conn->send(ControlMessage::startApp(QLatin1Char('+') + m_package));
+        } else if (m_fallbackPending) { // the app could not be moved while control was not up yet
+            m_fallbackPending = false;
             conn->send(ControlMessage::startApp(QLatin1Char('+') + m_package));
         }
     });
@@ -324,6 +345,7 @@ void ScrcpyManager::onConnectionFinished(ScrcpyConnection *conn)
 
     m_conn = nullptr;
     m_resetTimer.stop();
+    setDisplayId(-1);
     setStatus(m_failure.isEmpty() ? tr("No scrcpy session.") : m_failure);
     emit controlAvailableChanged();
     emit sessionEnded();
@@ -334,6 +356,32 @@ void ScrcpyManager::onConnectionFinished(ScrcpyConnection *conn)
         m_pending.reset();
         startNow(next);
     }
+}
+
+// Android Studio's Run started `package` on the phone's own screen. Move it to the virtual display;
+// if that does not work on this phone, start it there instead (which restarts it).
+void ScrcpyManager::attach(const QString &package)
+{
+    if (!m_conn || m_displayId < 0)
+        return;
+    m_package = package;
+    ScrcpyConnection *conn = m_conn;
+    m_mover->move(m_serial, package, m_displayId, [this, conn, package](bool ok, const QString &detail) {
+        if (conn != m_conn)
+            return;
+        qInfo().noquote() << "Move" << package << "to the virtual display:" << (ok ? "done" : "failed") << "-" << detail;
+        if (!ok)
+            startFallback(conn, package);
+    });
+}
+
+void ScrcpyManager::startFallback(ScrcpyConnection *conn, const QString &package)
+{
+    emit launching(package); // this start looks like a Run from Android Studio
+    if (conn->controlConnected())
+        conn->send(ControlMessage::startApp(QLatin1Char('+') + package));
+    else
+        m_fallbackPending = true;
 }
 
 bool ScrcpyManager::sendControl(const QByteArray &message)

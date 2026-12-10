@@ -32,7 +32,7 @@ int main(int argc, char *argv[])
     DeviceManager deviceManager(&adb);
     LaunchWatcher launchWatcher(&adb);
     LaunchPolicy launchPolicy;
-    ScrcpyManager scrcpyManager(&appSettings);
+    ScrcpyManager scrcpyManager(&appSettings, &adb);
     Uninstaller uninstaller(&adb, &deviceManager);
     SessionControls sessionControls(&adb, &scrcpyManager);
     AppLister appLister(&adb, &deviceManager);

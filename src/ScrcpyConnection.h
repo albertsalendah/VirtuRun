@@ -46,12 +46,15 @@ signals:
     void frame(const QImage &image);
     // The control socket can be used with send().
     void controlReady();
+    // The server created the virtual display with this id.
+    void displayCreated(int displayId);
 
 protected:
     void run() override;
 
 private:
     void streamVideo(QTcpSocket *video, QTcpSocket *control);
+    void pollServerOutput();
     void adoptControl(QTcpSocket *control);
     void fail(const QString &reason);
     QTcpSocket *accept(QTcpServer &listener, QProcess &server, int timeoutMs);
@@ -61,4 +64,7 @@ private:
     Options m_opt;
     std::atomic<bool> m_stop{false};
     QTcpSocket *m_control = nullptr; // lives in the owner's thread
+    QProcess *m_server = nullptr;    // the adb process running the server (worker thread only)
+    QByteArray m_serverOutput;
+    QString m_lastServerError;
 };

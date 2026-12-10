@@ -8,6 +8,7 @@
 #include <QLoggingCategory>
 #include <QProcess>
 #include <QRandomGenerator>
+#include <QRegularExpression>
 #include <QTcpServer>
 #include <QTcpSocket>
 
@@ -94,7 +95,8 @@ void ScrcpyConnection::run()
         serverArgs << QStringLiteral("vd_system_decorations=false");
 
     QProcess server;
-    server.setProcessChannelMode(QProcess::ForwardedChannels);
+    server.setProcessChannelMode(QProcess::MergedChannels); // read in pollServerOutput()
+    m_server = &server;
     server.start(m_opt.adb, serverArgs);
     emit status(tr("Starting server..."));
 
@@ -104,11 +106,14 @@ void ScrcpyConnection::run()
     if (video && control) {
         streamVideo(video, control);
     } else if (!m_stop) {
-        fail(tr("The scrcpy server did not connect."));
+        pollServerOutput();
+        fail(m_lastServerError.isEmpty() ? tr("The scrcpy server did not connect.")
+                                         : tr("The scrcpy server did not connect: %1").arg(m_lastServerError));
     }
 
     server.kill();
     server.waitForFinished(2000);
+    m_server = nullptr;
     adb({QStringLiteral("reverse"), QStringLiteral("--remove"), socketName});
 }
 
@@ -130,6 +135,7 @@ void ScrcpyConnection::streamVideo(QTcpSocket *video, QTcpSocket *control)
     H264Decoder decoder;
     QByteArray config; // SPS/PPS, glued in front of the next packet
     while (!m_stop) {
+        pollServerOutput();
         if (!readFully(video, reinterpret_cast<char *>(hdr), sizeof hdr))
             break;
         if (hdr[0] & 0x80) { // session packet: video size (the decoded frames carry it too)
@@ -176,10 +182,38 @@ QTcpSocket *ScrcpyConnection::accept(QTcpServer &listener, QProcess &server, int
     for (int waited = 0; waited < timeoutMs && !m_stop; waited += 200) {
         if (listener.hasPendingConnections() || listener.waitForNewConnection(200))
             return listener.nextPendingConnection();
-        if (server.waitForFinished(0)) // adb or the server ended without connecting
+        pollServerOutput();
+        if (server.waitForFinished(0)) { // adb or the server ended without connecting
+            pollServerOutput();
             return nullptr;
+        }
     }
     return nullptr;
+}
+
+// Reads what the server printed so far: its log lines go to the terminal, the id of the
+// virtual display is passed on, and the last error is kept to explain a failed start.
+void ScrcpyConnection::pollServerOutput()
+{
+    if (!m_server)
+        return;
+    m_server->waitForReadyRead(0);
+    m_serverOutput += m_server->readAllStandardOutput();
+
+    static const QRegularExpression display(QStringLiteral(R"(New display: .*\(id=(\d+)\))"));
+    int newline;
+    while ((newline = m_serverOutput.indexOf('\n')) >= 0) {
+        const QString line = QString::fromUtf8(m_serverOutput.left(newline)).trimmed();
+        m_serverOutput.remove(0, newline + 1);
+        if (line.isEmpty())
+            continue;
+        qCInfo(lcScrcpy, "%s", qPrintable(line));
+        const auto m = display.match(line);
+        if (m.hasMatch())
+            emit displayCreated(m.captured(1).toInt());
+        else if (line.contains(QLatin1String("ERROR")))
+            m_lastServerError = line;
+    }
 }
 
 // Waits for `length` bytes. A quiet stream is normal (the encoder only sends a picture when

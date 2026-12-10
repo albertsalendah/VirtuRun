@@ -17,6 +17,8 @@ qt_add_executable(virturun
     src/AppSettings.h
     src/ControlMessages.h
     src/DeviceManager.cpp
+    src/DisplayMover.cpp
+    src/DisplayMover.h
     src/DeviceManager.h
     src/H264Decoder.cpp
     src/H264Decoder.h

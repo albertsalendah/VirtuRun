@@ -17,6 +17,7 @@ class AppSettings : public QObject
     Q_PROPERTY(bool ownClient READ ownClient WRITE setOwnClient NOTIFY ownClientChanged)
     Q_PROPERTY(bool hideNavigationBar READ hideNavigationBar WRITE setHideNavigationBar NOTIFY hideNavigationBarChanged)
     Q_PROPERTY(bool autoOpenScreen READ autoOpenScreen WRITE setAutoOpenScreen NOTIFY autoOpenScreenChanged)
+    Q_PROPERTY(bool keepAttached READ keepAttached WRITE setKeepAttached NOTIFY keepAttachedChanged)
 
 public:
     static constexpr int kDefaultDpi = 210;
@@ -49,6 +50,11 @@ public:
     bool autoOpenScreen() const { return m_autoOpenScreen; }
     void setAutoOpenScreen(bool enabled);
 
+    // Move the app that Android Studio started onto the virtual display instead of restarting it
+    // there, so Android Studio stays connected to it (Stop button, debugger, logcat).
+    bool keepAttached() const { return m_keepAttached; }
+    void setKeepAttached(bool enabled);
+
     int windowWidth() const { return m_width; }
     void setWindowWidth(int width);
     int windowHeight() const { return m_height; }
@@ -67,6 +73,7 @@ signals:
     void ownClientChanged();
     void hideNavigationBarChanged();
     void autoOpenScreenChanged();
+    void keepAttachedChanged();
     void windowSizeChanged();
 
 private:
@@ -77,6 +84,7 @@ private:
     bool m_ownClient = true;
     bool m_hideNavigationBar = true;
     bool m_autoOpenScreen = true;
+    bool m_keepAttached = true;
     int m_width = kDefaultWidth;
     int m_height = kDefaultHeight;
 };

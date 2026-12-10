@@ -11,7 +11,9 @@
 
 #include <optional>
 
+class AdbClient;
 class AppSettings;
+class DisplayMover;
 class QProcess;
 class ScrcpyConnection;
 
@@ -32,7 +34,7 @@ class ScrcpyManager : public QObject
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
 
 public:
-    explicit ScrcpyManager(AppSettings *settings, QObject *parent = nullptr);
+    ScrcpyManager(AppSettings *settings, AdbClient *adb, QObject *parent = nullptr);
     ~ScrcpyManager() override;
 
     bool running() const { return m_proc != nullptr || m_conn != nullptr; }
@@ -106,6 +108,8 @@ private:
     void startProgram(const Request &request);
     void startOwn(const Request &request);
     void onConnectionFinished(ScrcpyConnection *conn);
+    void attach(const QString &package);
+    void startFallback(ScrcpyConnection *conn, const QString &package);
     void handleOutput(const QString &line);
     void saveSize();
     void setStatus(const QString &status);
@@ -113,6 +117,7 @@ private:
     void setCrop(int px);
 
     AppSettings *m_settings;
+    DisplayMover *m_mover;
     QProcess *m_proc = nullptr;
     ScrcpyConnection *m_conn = nullptr;
     QTimer m_killTimer;
@@ -124,6 +129,8 @@ private:
     int m_displayId = -1;
     int m_crop = 0;
     bool m_gotFrame = false;
+    bool m_attachMode = false;      // the app is moved to the display, not started there
+    bool m_fallbackPending = false; // start the app (with a restart) as soon as control is up
     QString m_failure; // why the own-viewer session failed, if it did
     QSize m_lastSize;
     QByteArray m_buffer;
