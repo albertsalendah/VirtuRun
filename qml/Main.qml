@@ -143,19 +143,50 @@ ApplicationWindow {
                     width: ListView.view.width
                     onClicked: appsPopup.start(modelData.package)
 
-                    contentItem: ColumnLayout {
-                        spacing: 0
-                        Label {
-                            Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            text: modelData.name
+                    contentItem: RowLayout {
+                        spacing: 12
+
+                        // The app's first letter on a colour taken from its package name
+                        // (the same app always gets the same colour).
+                        Rectangle {
+                            id: tile
+                            Layout.preferredWidth: 36
+                            Layout.preferredHeight: 36
+                            radius: 8
+
+                            function hueOf(text) {
+                                var h = 0
+                                for (var i = 0; i < text.length; ++i)
+                                    h = (h * 31 + text.charCodeAt(i)) % 360
+                                return h / 360
+                            }
+
+                            readonly property real hue: hueOf(modelData.package)
+                            color: Qt.hsla(hue, 0.45, 0.82, 1)
+
+                            Label {
+                                anchors.centerIn: parent
+                                color: Qt.hsla(tile.hue, 0.5, 0.25, 1)
+                                font.pixelSize: 18
+                                text: modelData.name.length > 0 ? modelData.name.charAt(0).toUpperCase() : "?"
+                            }
                         }
-                        Label {
+
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            elide: Text.ElideMiddle
-                            opacity: 0.6
-                            font.pixelSize: 11
-                            text: modelData.package
+                            spacing: 0
+                            Label {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: modelData.name
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                elide: Text.ElideMiddle
+                                opacity: 0.6
+                                font.pixelSize: 11
+                                text: modelData.package
+                            }
                         }
                     }
                 }
