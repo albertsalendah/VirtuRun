@@ -108,8 +108,12 @@ std::optional<LaunchEvent> LaunchWatcher::parseLine(const QString &line)
     const QString intent = m.captured(1);
     if (m.captured(2).toInt() != kShellUid)
         return std::nullopt;
-    if (!intent.contains(QLatin1String("act=android.intent.action.MAIN"))
-        || !intent.contains(QLatin1String("cat=[android.intent.category.LAUNCHER]")))
+    // Android Studio starts the launcher activity (MAIN + LAUNCHER). "flutter run" starts the
+    // activity with the action RUN and no category.
+    const bool launcherStart = intent.contains(QLatin1String("act=android.intent.action.MAIN"))
+        && intent.contains(QLatin1String("cat=[android.intent.category.LAUNCHER]"));
+    const bool flutterStart = intent.contains(QLatin1String("act=android.intent.action.RUN"));
+    if (!launcherStart && !flutterStart)
         return std::nullopt;
 
     const auto c = component.match(intent);

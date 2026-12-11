@@ -18,7 +18,7 @@ struct LaunchEvent {
 };
 
 // Watches the selected device's activity-start log and reports apps that were
-// launched the way Android Studio's Run does it.
+// launched the way Android Studio's Run or "flutter run" does it.
 class LaunchWatcher : public QObject
 {
     Q_OBJECT
@@ -36,8 +36,8 @@ public:
 
     QString lastLaunch() const { return m_lastLaunch; }
 
-    // Parses one "ActivityTaskManager" log line. Returns a value only for a
-    // MAIN/LAUNCHER start issued by the adb shell (uid 2000).
+    // Parses one "ActivityTaskManager" log line. Returns a value only for a start issued by
+    // the adb shell (uid 2000): MAIN/LAUNCHER (Android Studio) or RUN (flutter run).
     static std::optional<LaunchEvent> parseLine(const QString &line);
 
 signals:
