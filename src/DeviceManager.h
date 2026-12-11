@@ -43,6 +43,11 @@ public:
     // Parses the output of "adb devices -l".
     static QList<DeviceInfo> parseDevices(const QString &output);
 
+    // After wireless pairing adb lists one phone twice: as "ip:port" and as
+    // "adb-<serial>-<id>._adb-tls-connect._tcp" (or next to its USB entry). This drops the long
+    // name when the same phone is listed another way, and keeps it when it is the only entry.
+    static QList<DeviceInfo> withoutDuplicates(const QList<DeviceInfo> &devices);
+
 signals:
     void devicesChanged();
     void selectedSerialChanged();

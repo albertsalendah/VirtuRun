@@ -136,10 +136,55 @@ QList<DeviceInfo> DeviceManager::parseDevices(const QString &output)
     return result;
 }
 
+QList<DeviceInfo> DeviceManager::withoutDuplicates(const QList<DeviceInfo> &devices)
+{
+    const QString mdnsSuffix = QStringLiteral("._adb-tls-connect._tcp");
+    const auto isMdns = [&mdnsSuffix](const DeviceInfo &d) { return d.serial.endsWith(mdnsSuffix); };
+
+    QList<bool> hidden(devices.size(), false);
+
+    // 1. The same phone is listed by its own serial (USB): the long name holds that serial,
+    //    "adb-<serial>-<random id>._adb-tls-connect._tcp".
+    for (int i = 0; i < devices.size(); ++i) {
+        if (!isMdns(devices[i]))
+            continue;
+        QString inner = devices[i].serial.chopped(mdnsSuffix.size());
+        if (inner.startsWith(QLatin1String("adb-")))
+            inner.remove(0, 4);
+        const int dash = inner.lastIndexOf(QLatin1Char('-'));
+        const QString phone = dash > 0 ? inner.left(dash) : inner;
+        for (int j = 0; j < devices.size(); ++j) {
+            if (j != i && !isMdns(devices[j]) && devices[j].serial == phone && devices[j].usable())
+                hidden[i] = true;
+        }
+    }
+
+    // 2. The same phone is listed as "ip:port" (same model): each such entry covers one long name,
+    //    so two phones of one model are not both hidden by a single entry.
+    for (int j = 0; j < devices.size(); ++j) {
+        const DeviceInfo &d = devices[j];
+        if (isMdns(d) || d.transport != QLatin1String("network") || !d.usable() || d.model.isEmpty())
+            continue;
+        for (int i = 0; i < devices.size(); ++i) {
+            if (isMdns(devices[i]) && !hidden[i] && devices[i].model == d.model) {
+                hidden[i] = true;
+                break;
+            }
+        }
+    }
+
+    QList<DeviceInfo> result;
+    for (int i = 0; i < devices.size(); ++i) {
+        if (!hidden[i])
+            result.append(devices[i]);
+    }
+    return result;
+}
+
 void DeviceManager::applyDevices(const QList<DeviceInfo> &devices)
 {
     m_adbError.clear();
-    m_devices = devices;
+    m_devices = withoutDuplicates(devices);
     const QString previous = m_selected;
 
     // Keep the current selection while that device is still usable.

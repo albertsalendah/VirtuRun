@@ -70,6 +70,8 @@ makepkg -si
 3. Press **Run** in Android Studio. The first time, VirtuRun asks whether to open this app in its viewer. The app then appears in the VirtuRun window.
 4. Use the icon bar under the phone: Back, Home, reopen the tested app, Apps (search and start any app), Settings (the gear opens the settings panel on the right).
 
+Without a cable (Android 11 or newer): in the phone's developer options turn on Wireless debugging, then `adb pair <ip:port>` (with the pairing code) and `adb connect <ip:port>`. The phone shows up in the Devices list as a network device. Expect a little more delay than over USB.
+
 Mouse: left button = touch, right click = Back, middle click = Home, wheel = scroll. Typing sends text to the app.
 
 ## How it works
