@@ -1,6 +1,6 @@
 # VirtuRun: Handover
 
-Supersedes every earlier handover (`HANDOVER.md` from 2026-12-08, `CONTEXT.md`). Read this first in the next session. Written 2026-12-10, after milestone 5.
+Supersedes every earlier handover (`HANDOVER.md` from 2026-12-08, `CONTEXT.md`). Read this first in the next session. Written 2026-12-11, after milestone 6.
 
 ## Goal
 A desktop app (Qt6 C++/QML, Linux first, Windows later) for testing Android Studio apps without touching the phone. The phone only runs the app; the app is shown in VirtuRun's own window on a virtual display. Pressing Run (or Debug) in Android Studio opens the app in that window.
@@ -23,6 +23,12 @@ Milestone 5 (own scrcpy client inside the main window) is done:
 3. `VideoItem` (Qt Quick item: GPU texture, mouse, wheel, keys, bottom crop, throttled resize requests).
 4. `ScrcpyManager` runs either the own client (default) or the scrcpy program (fallback setting); embedded server file; main window with phone page, bottom icon bar and a collapsible settings panel; Apps popup; Open screen; auto-open screen; keep Android Studio connected.
 
+Milestone 6 (2026-12-11), all written but only built and tried by the user once he has the zip:
+- The right-edge handle/arrow tab was removed; the gear in the bottom bar opens and closes the settings panel.
+- `AdbChecker`: at startup `adb version` is run; if adb cannot be started, the Devices tab shows a notice with the install command for the distribution (from `/etc/os-release`: Arch family, Fedora, Debian/Ubuntu, openSUSE), a Copy button, an Install button through `pkexec`, and Check again. The tray notifies once at start. A new adb path in Settings applies at once (no restart).
+- Arch package: `packaging/arch/PKGBUILD` (`virturun-git`, builds from GitHub `main`; `cd packaging/arch && makepkg -si`; remove with `pacman -R virturun-git`). A copy installed with `cmake --install` into `/usr/local` shadows it in PATH: remove that first with `sudo xargs rm < build/install_manifest.txt`.
+- Packaging: `packaging/virturun.desktop`, icon `resources/icons/virturun.svg` (+ `virturun-256.png`, also built in as a Qt resource for the tray/window icon when running from the build folder), `install()` rules in CMake (`cmake --install build [--prefix ~/.local]`), `QGuiApplication::setDesktopFileName("virturun")`, Settings switch "Start VirtuRun when I log in".
+
 ## Source map (`src/`)
 | File | Role |
 |---|---|
@@ -37,11 +43,12 @@ Milestone 5 (own scrcpy client inside the main window) is done:
 | `SessionControls` | Back / Home / Open app / start any app. Own client: control messages. scrcpy program: `adb shell input -d <id>` / `am start --display`. |
 | `AppLister` | Runs the server with `list_apps=true` (own remote jar `virturun-list.jar`), parses names and packages. User apps first, then system apps. |
 | `VideoItem` | See above. Logical pixels, not HiDPI-aware yet. |
-| `AppSettings` | All settings, exposed to QML. |
-| `TrayController`, `Uninstaller` | Tray (click toggles show/hide; "Show window" always shows), uninstall with confirmation. |
+| `AppSettings` | All settings, exposed to QML. `startWithLogin` is not a QSettings key: it is the file `~/.config/autostart/virturun.desktop` (Exec = the running program). |
+| `AdbChecker` | `adb version` at start (`missing`), install command per distribution, `pkexec` install, Copy. |
+| `TrayController`, `Uninstaller` | Tray (icon `virturun` from the theme, else the built-in PNG; click toggles show/hide; "Show window" always shows), uninstall with confirmation. |
 | `H264Decoder`, `ControlMessages.h` | FFmpeg software decode (low delay, 1 thread); message builders. |
 
-`qml/Main.qml`: banner for new apps (above everything), phone area (VideoItem + icon bar), handle, panel (tabs Devices / Apps / Settings), Apps popup. `qml/IconButton.qml`: Material icon path buttons (tooltips). `resources/scrcpy-server`: scrcpy 5.0.1 server, embedded as Qt resource `:/scrcpy/scrcpy-server`, unpacked to the cache folder for `adb push`. `spike/`: older test programs (`scrcpy-spike`, `scrcpy-viewer`, `scrcpy-conn-test`, `scrcpy-video-test`), built separately (`cmake -S . -B build -G Ninja` inside `spike/`). `scrcpy-viewer` is superseded and can be deleted once nobody needs it.
+`qml/Main.qml`: banner for new apps (above everything), phone area (VideoItem + icon bar; its gear button opens and closes the panel), panel (tabs Devices / Apps / Settings), Apps popup. `qml/IconButton.qml`: Material icon path buttons (tooltips). `resources/scrcpy-server`: scrcpy 5.0.1 server, embedded as Qt resource `:/scrcpy/scrcpy-server`, unpacked to the cache folder for `adb push`. `spike/`: older test programs (`scrcpy-spike`, `scrcpy-viewer`, `scrcpy-conn-test`, `scrcpy-video-test`), built separately (`cmake -S . -B build -G Ninja` inside `spike/`). `scrcpy-viewer` is superseded and can be deleted once nobody needs it.
 
 Settings keys: `adb/path`, `scrcpy/path`, `scrcpy/dpi` (default 210), `scrcpy/width`, `scrcpy/height` (the phone view size, saved on every resize), `ui/startupNotification`, `viewer/ownClient`, `viewer/hideNavigationBar`, `viewer/autoOpenScreen`, `viewer/keepAttached` (all default on).
 
@@ -54,7 +61,7 @@ Debug output: `QT_LOGGING_RULES="virturun.scrcpy.debug=true" ./build/virturun`.
 4. After a successful move: on Android 12+ (detected by the `RootTask id=` wording) it sends Home, then `START_APP <package>` (no `+`), then two `RESET_VIDEO`; on Android 10 it sends `START_APP` and `RESET_VIDEO` twice. Reason: see findings.
 5. keepAttached off: `START_APP +<package>` at control-ready (old behaviour, Studio loses the process).
 6. "Open screen" (or the auto-open switch) starts a screen-only session: the control socket sends Home, so the display's launcher shows. `package()` is empty then, Open app is disabled until a Run gives it an app (`packageChanged`).
-7. Window size: `viewerStarting` makes the window phone-shaped (saved size + 18 px handle + bar); the panel grows the window to the right by 420 px; if the picture and the item differ, `VideoItem` asks for a new display size (at most every 100 ms while dragging).
+7. Window size: `viewerStarting` makes the window phone-shaped (saved size + bar); the panel grows the window to the right by 420 px; if the picture and the item differ, `VideoItem` asks for a new display size (at most every 100 ms while dragging).
 
 ## Protocol cheat sheet (scrcpy v5.0.1, verified against the source tag)
 - Server file: push to `/data/local/tmp/`, start with `adb shell CLASSPATH=<jar> app_process / com.genymobile.scrcpy.Server 5.0.1 scid=<8 hex> log_level=info audio=false clipboard_autosync=false new_display=WxH/DPI flex_display=true [vd_system_decorations=false]`. The version string must match the file exactly. Our remote files: `/data/local/tmp/virturun-server.jar` (session), `/data/local/tmp/virturun-list.jar` (app list). Never push over a jar a running server uses.
@@ -97,8 +104,8 @@ Debug output: `QT_LOGGING_RULES="virturun.scrcpy.debug=true" ./build/virturun`.
 - Everything that depends on the real phone (timing, capture, Android differences) is tested by the user.
 
 ## Open items (next session)
-1. **adb check at startup (Linux)**: do not bundle adb. If `adb` is missing, show a popup/section in Settings with the install command for the detected distro (`pacman -S android-tools`, `dnf install android-tools`, `apt install adb`), a Copy button, and an Install button through `pkexec`. Windows later: bundle platform-tools (check Google's terms first), optional "Update adb".
-2. **Packaging**: desktop file, app icon (the tray uses the theme's `smartphone` icon, fallback drawn green), an optional "start with login" switch, `install()` rules in CMake; README screenshot.
+1. **Test milestone 6 on the real machine**: missing adb (`PATH=/nonexistent ./build/virturun`, or a wrong path in Settings), the Install button with a real `pkexec`, `cmake --install build --prefix ~/.local` and the menu entry/icon, the "Start when I log in" switch (log out and in). Windows later: bundle platform-tools (check Google's terms first), optional "Update adb"; the notice there only says to install the platform-tools.
+2. **Packaging, still open**: README screenshot; other packages (RPM, AppImage; the PKGBUILD exists but was not yet tried on the real machine); AppStream metainfo; the autostart file points at the program that was running when the switch was turned on (turn it off and on again after moving the program).
 3. **Edge tests** not done: `flutter run`, app crash handling, several phones at once, Wi-Fi pairing, rotation / orientation change messages, clock and date/time settings, Windows (and FFmpeg on Windows), a phone where `am display move-stack` fails (the fallback restart is untested on real hardware since the Xiaomi fix).
 4. **Known gaps**: not HiDPI-aware (logical pixels); software decode only (VA-API later); `QTcpSocket::write` result only checked in `send()`; the 63 px crop assumes a 48 dp navigation bar (other phones may differ); a Run in the first second after the watcher starts is missed; `ignoreNextLaunch` can swallow a real launch within its 10 s window; on newer Android the nudge shows the display's home screen for about a second after Run; the old flash (app visible on the phone's screen before it moves) remains.
 5. Once the move is trusted, consider removing the scrcpy-program mode and the `spike/` programs.

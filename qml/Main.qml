@@ -8,7 +8,6 @@ ApplicationWindow {
     // The settings panel at the right edge. Without a session the panel is the whole window.
     property bool panelOpen: false
     readonly property int panelWidth: 420
-    readonly property int handleWidth: 18
 
     // Opens or closes the panel. The window grows or shrinks by the panel's width, so the
     // phone keeps its size (when the window is maximized the phone gets less room instead).
@@ -43,7 +42,7 @@ ApplicationWindow {
         // A session starts in the own viewer: the window takes the shape of the phone.
         function onViewerStarting() {
             root.panelOpen = false
-            root.width = appSettings.windowWidth + root.handleWidth
+            root.width = appSettings.windowWidth
             root.height = appSettings.windowHeight + viewerBar.implicitHeight + viewerBar.Layout.margins * 2
         }
     }
@@ -285,21 +284,6 @@ ApplicationWindow {
                 }
             }
 
-            // --- The handle at the edge of the phone: opens and closes the panel ---
-            IconButton {
-                clip: true
-                Layout.fillHeight: true
-                Layout.minimumWidth: 0
-                Layout.preferredWidth: scrcpyManager.viewerActive ? root.handleWidth : 0
-                Layout.maximumWidth: scrcpyManager.viewerActive ? root.handleWidth : 0
-                padding: 0
-                tip: root.panelOpen ? "Hide the settings" : "Show the settings"
-                path: root.panelOpen
-                      ? "M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"
-                      : "M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"
-                onClicked: root.setPanelOpen(!root.panelOpen)
-            }
-
             // --- The settings panel (devices, apps, settings) ---
             Item {
                 id: panel
@@ -332,6 +316,65 @@ ApplicationWindow {
                         // --- Devices ---
                         ColumnLayout {
                             spacing: 12
+
+                            // adb cannot be started: how to install it.
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: adbNotice.implicitHeight + 24
+                                radius: 6
+                                color: pal.highlight
+                                visible: adbChecker.missing
+
+                                ColumnLayout {
+                                    id: adbNotice
+                                    anchors.fill: parent
+                                    anchors.margins: 12
+                                    spacing: 8
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.WordWrap
+                                        color: pal.highlightedText
+                                        text: adbChecker.message
+                                    }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.WordWrap
+                                        color: pal.highlightedText
+                                        text: adbChecker.installCommand !== ""
+                                              ? "Install it with this command:"
+                                              : "Install the Android platform-tools and make sure adb is in PATH, "
+                                                + "or set the adb path in Settings."
+                                    }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        visible: adbChecker.installCommand !== ""
+
+                                        TextField {
+                                            Layout.fillWidth: true
+                                            readOnly: true
+                                            selectByMouse: true
+                                            font.family: "monospace"
+                                            text: adbChecker.installCommand
+                                        }
+                                        Button {
+                                            text: "Copy"
+                                            onClicked: adbChecker.copyCommand()
+                                        }
+                                        Button {
+                                            text: "Install"
+                                            visible: adbChecker.canInstall
+                                            enabled: !adbChecker.busy
+                                            onClicked: adbChecker.install()
+                                        }
+                                    }
+                                    Button {
+                                        text: "Check again"
+                                        enabled: !adbChecker.busy
+                                        onClicked: adbChecker.check()
+                                    }
+                                }
+                            }
 
                             RowLayout {
                                 Layout.fillWidth: true
@@ -641,7 +684,6 @@ ApplicationWindow {
                                     wrapMode: Text.WordWrap
                                     opacity: 0.7
                                     text: "Use a full path if the program isn't in PATH. "
-                                          + "Restart the app after changing the adb path. "
                                           + "The scrcpy program is only used when the own viewer is off."
                                 }
 
@@ -655,6 +697,12 @@ ApplicationWindow {
                                     text: "Show a notification when the app starts"
                                     checked: appSettings.startupNotification
                                     onToggled: appSettings.startupNotification = checked
+                                }
+
+                                Switch {
+                                    text: "Start VirtuRun when I log in"
+                                    checked: appSettings.startWithLogin
+                                    onToggled: appSettings.startWithLogin = checked
                                 }
                             }
                         }

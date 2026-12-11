@@ -1,7 +1,20 @@
 #include "AppSettings.h"
 
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QtGlobal>
+
+namespace {
+QString autostartPath()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+           + QStringLiteral("/autostart/virturun.desktop");
+}
+} // namespace
 
 AppSettings::AppSettings(QObject *parent)
     : QObject(parent)
@@ -123,4 +136,36 @@ void AppSettings::setKeepAttached(bool enabled)
     m_keepAttached = enabled;
     QSettings().setValue("viewer/keepAttached", m_keepAttached);
     emit keepAttachedChanged();
+}
+
+bool AppSettings::startWithLogin() const
+{
+    return QFileInfo::exists(autostartPath());
+}
+
+void AppSettings::setStartWithLogin(bool enabled)
+{
+    if (enabled == startWithLogin())
+        return;
+
+    const QString path = autostartPath();
+    if (enabled) {
+        // The program that is running now is the one that starts at login.
+        QString exec = QCoreApplication::applicationFilePath();
+        if (exec.contains(QLatin1Char(' ')))
+            exec = QLatin1Char('"') + exec + QLatin1Char('"');
+
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
+            return;
+        file.write(QByteArrayLiteral("[Desktop Entry]\nType=Application\nName=VirtuRun\n"
+                                     "Comment=Shows your Android Studio app from a phone in a window\n"
+                                     "Icon=virturun\nTerminal=false\n"
+                                     "X-KDE-autostart-after=panel\n"));
+        file.write("Exec=" + exec.toUtf8() + "\n");
+    } else {
+        QFile::remove(path);
+    }
+    emit startWithLoginChanged();
 }

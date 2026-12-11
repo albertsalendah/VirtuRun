@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=VirtuRun
+GenericName=Android app viewer
+Comment=Shows your Android Studio app from a phone in a window
+Exec=virturun
+Icon=virturun
+Terminal=false
+Categories=Development;
+Keywords=android;adb;scrcpy;phone;
+StartupNotify=false

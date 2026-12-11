@@ -9,6 +9,8 @@ qt_policy(SET QTP0004 NEW)
 
 qt_add_executable(virturun
     src/main.cpp
+    src/AdbChecker.cpp
+    src/AdbChecker.h
     src/AdbClient.cpp
     src/AdbClient.h
     src/AppLister.cpp
@@ -55,9 +57,27 @@ qt_add_resources(virturun scrcpy_server
     FILES resources/scrcpy-server
 )
 
+# The icon is built in too, for the tray and window when VirtuRun runs from the build folder.
+qt_add_resources(virturun app_icon
+    PREFIX /icons
+    BASE resources/icons
+    FILES resources/icons/virturun-256.png
+)
+
 target_link_libraries(virturun PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Quick Qt6::Network
     PkgConfig::FFMPEG
 )
 
 target_include_directories(virturun PRIVATE src)
+
+# "cmake --install build" (add --prefix ~/.local for a per-user install)
+include(GNUInstallDirs)
+install(TARGETS virturun RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES packaging/virturun.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES resources/icons/virturun.svg
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+install(FILES resources/icons/virturun-256.png
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps
+        RENAME virturun.png)
+install(FILES LICENSE NOTICE DESTINATION ${CMAKE_INSTALL_DOCDIR})

@@ -18,6 +18,7 @@ class AppSettings : public QObject
     Q_PROPERTY(bool hideNavigationBar READ hideNavigationBar WRITE setHideNavigationBar NOTIFY hideNavigationBarChanged)
     Q_PROPERTY(bool autoOpenScreen READ autoOpenScreen WRITE setAutoOpenScreen NOTIFY autoOpenScreenChanged)
     Q_PROPERTY(bool keepAttached READ keepAttached WRITE setKeepAttached NOTIFY keepAttachedChanged)
+    Q_PROPERTY(bool startWithLogin READ startWithLogin WRITE setStartWithLogin NOTIFY startWithLoginChanged)
 
 public:
     static constexpr int kDefaultDpi = 210;
@@ -55,6 +56,11 @@ public:
     bool keepAttached() const { return m_keepAttached; }
     void setKeepAttached(bool enabled);
 
+    // Start VirtuRun when the user logs in (Linux: a file in ~/.config/autostart; it is the
+    // file that decides, so the switch is right even if the file was removed by hand).
+    bool startWithLogin() const;
+    void setStartWithLogin(bool enabled);
+
     int windowWidth() const { return m_width; }
     void setWindowWidth(int width);
     int windowHeight() const { return m_height; }
@@ -74,6 +80,7 @@ signals:
     void hideNavigationBarChanged();
     void autoOpenScreenChanged();
     void keepAttachedChanged();
+    void startWithLoginChanged();
     void windowSizeChanged();
 
 private:

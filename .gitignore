@@ -3,3 +3,10 @@ spike/build/
 .cache/
 *.user
 compile_commands.json
+
+# makepkg output
+packaging/arch/src/
+packaging/arch/pkg/
+packaging/arch/build/
+packaging/arch/virturun-git/
+packaging/arch/*.pkg.tar.*

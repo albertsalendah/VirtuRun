@@ -3,27 +3,13 @@
 #include <QAction>
 #include <QApplication>
 #include <QIcon>
-#include <QPainter>
-#include <QPixmap>
 #include <QWindow>
-
-// Used when the icon theme has no suitable icon.
-static QIcon makeFallbackIcon()
-{
-    QPixmap pm(64, 64);
-    pm.fill(Qt::transparent);
-    QPainter p(&pm);
-    p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor("#3DDC84"));
-    p.drawRoundedRect(QRectF(16, 4, 32, 56), 6, 6);
-    return QIcon(pm);
-}
 
 TrayController::TrayController(QWindow *window, QObject *parent)
     : QObject(parent), m_window(window)
 {
-    m_tray.setIcon(QIcon::fromTheme("smartphone", makeFallbackIcon()));
+    // The installed icon, or the copy built into the program (running from the build folder).
+    m_tray.setIcon(QIcon::fromTheme(QStringLiteral("virturun"), QIcon(QStringLiteral(":/icons/virturun-256.png"))));
     m_tray.setToolTip("VirtuRun");
 
     QAction *showAction = m_menu.addAction("Show window");

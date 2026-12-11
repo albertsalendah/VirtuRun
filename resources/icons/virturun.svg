@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1D7A80"/>
+      <stop offset="1" stop-color="#0B2A31"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4FE3A8"/>
+      <stop offset="1" stop-color="#1FA89A"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
+  <!-- the virtual display: a dashed phone behind -->
+  <rect x="48" y="52" width="104" height="168" rx="20" fill="none" stroke="#9FE9D6" stroke-opacity="0.55" stroke-width="7" stroke-dasharray="14 12"/>
+  <!-- the phone -->
+  <rect x="88" y="34" width="112" height="190" rx="22" fill="#0A1E23" stroke="#E4FFF6" stroke-width="9"/>
+  <rect x="101" y="62" width="86" height="140" rx="7" fill="url(#screen)"/>
+  <rect x="128" y="45" width="32" height="6" rx="3" fill="#E4FFF6"/>
+  <!-- run -->
+  <path d="M127 104 L127 160 L167 132 Z" fill="#0A1E23" stroke="#0A1E23" stroke-width="8" stroke-linejoin="round"/>
+</svg>
