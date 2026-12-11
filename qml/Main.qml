@@ -382,7 +382,8 @@ ApplicationWindow {
                                 Label {
                                     Layout.fillWidth: true
                                     wrapMode: Text.WordWrap
-                                    text: deviceManager.status
+                                    // The adb notice above already says it when adb is missing.
+                                    text: adbChecker.missing ? "" : deviceManager.status
                                 }
                                 // The phone's screen in the viewer, without running an app from Android Studio.
                                 Button {
