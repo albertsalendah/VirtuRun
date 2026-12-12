@@ -19,6 +19,7 @@ class AppSettings : public QObject
     Q_PROPERTY(bool autoOpenScreen READ autoOpenScreen WRITE setAutoOpenScreen NOTIFY autoOpenScreenChanged)
     Q_PROPERTY(bool keepAttached READ keepAttached WRITE setKeepAttached NOTIFY keepAttachedChanged)
     Q_PROPERTY(bool startWithLogin READ startWithLogin WRITE setStartWithLogin NOTIFY startWithLoginChanged)
+    Q_PROPERTY(bool checkUpdatesAtStart READ checkUpdatesAtStart WRITE setCheckUpdatesAtStart NOTIFY checkUpdatesAtStartChanged)
 
 public:
     static constexpr int kDefaultDpi = 210;
@@ -61,6 +62,10 @@ public:
     bool startWithLogin() const;
     void setStartWithLogin(bool enabled);
 
+    // Ask GitHub for a newer version when VirtuRun starts (off by default: no network use unasked).
+    bool checkUpdatesAtStart() const { return m_checkUpdatesAtStart; }
+    void setCheckUpdatesAtStart(bool enabled);
+
     int windowWidth() const { return m_width; }
     void setWindowWidth(int width);
     int windowHeight() const { return m_height; }
@@ -81,6 +86,7 @@ signals:
     void autoOpenScreenChanged();
     void keepAttachedChanged();
     void startWithLoginChanged();
+    void checkUpdatesAtStartChanged();
     void windowSizeChanged();
 
 private:
@@ -92,6 +98,7 @@ private:
     bool m_hideNavigationBar = true;
     bool m_autoOpenScreen = true;
     bool m_keepAttached = true;
+    bool m_checkUpdatesAtStart = false;
     int m_width = kDefaultWidth;
     int m_height = kDefaultHeight;
 };

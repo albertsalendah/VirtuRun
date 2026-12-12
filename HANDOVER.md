@@ -29,6 +29,8 @@ Milestone 6 (2026-12-11), all written but only built and tried by the user once 
 - Arch package: `packaging/arch/PKGBUILD` (`virturun-git`, builds from GitHub `main`; `cd packaging/arch && makepkg -si`; remove with `pacman -R virturun-git`). A copy installed with `cmake --install` into `/usr/local` shadows it in PATH: remove that first with `sudo xargs rm < build/install_manifest.txt`.
 - Packaging: `packaging/virturun.desktop`, icon `resources/icons/virturun.svg` (+ `virturun-256.png`, also built in as a Qt resource for the tray/window icon when running from the build folder), `install()` rules in CMake (`cmake --install build [--prefix ~/.local]`), `QGuiApplication::setDesktopFileName("virturun")`, Settings switch "Start VirtuRun when I log in".
 
+Milestone 7 (2026-12-11): Settings → Updates. The commit hash is built in (`VIRTURUN_COMMIT` from `git rev-parse HEAD` at configure time; CMake re-runs when `.git/logs/HEAD` changes; "unknown" outside a checkout). `Updater`: Check = GitHub API `compare/<commit>...main` (identical / ahead / behind / diverged; 404 = this build is not on GitHub; unauthenticated limit 60 requests per hour per IP, a 403/429 is shown as "too many checks"). Update (Arch only: needs pacman, makepkg, pkexec, git): `pacman -T` for the build tools, downloads `packaging/arch/PKGBUILD` from raw.githubusercontent.com `main` into `~/.cache/VirtuRun/virturun/update`, `makepkg -f --noconfirm` with `PKGDEST=<dir>/out`, then `pkexec pacman -U --noconfirm <package>` (the `-debug-` package is skipped). The new package is whatever the PKGBUILD clones from GitHub `main`. Restart button: the installed `/usr/bin/virturun` after an update. Trust note: Update runs the PKGBUILD from the repository's `main`, so whoever can push there controls what gets installed. Tested in the sandbox with a local fake API server (all answers) and fake pacman/makepkg/pkexec (missing tools, failed build, cancelled password, success); the real Arch run and the real GitHub answers are for the user to try.
+
 ## Source map (`src/`)
 | File | Role |
 |---|---|
@@ -44,13 +46,14 @@ Milestone 6 (2026-12-11), all written but only built and tried by the user once 
 | `AppLister` | Runs the server with `list_apps=true` (own remote jar `virturun-list.jar`), parses names and packages. User apps first, then system apps. |
 | `VideoItem` | See above. Logical pixels, not HiDPI-aware yet. |
 | `AppSettings` | All settings, exposed to QML. `startWithLogin` is not a QSettings key: it is the file `~/.config/autostart/virturun.desktop` (Exec = the running program). |
+| `Updater` | Settings → Updates: built-in commit, GitHub compare check, Arch build-and-install (see Milestone 7), restart. |
 | `AdbChecker` | `adb version` at start (`missing`), install command per distribution, `pkexec` install, Copy. |
 | `TrayController`, `Uninstaller` | Tray (icon `virturun` from the theme, else the built-in PNG; click toggles show/hide; "Show window" always shows), uninstall with confirmation. |
 | `H264Decoder`, `ControlMessages.h` | FFmpeg software decode (low delay, 1 thread); message builders. |
 
 `qml/Main.qml`: banner for new apps (above everything), Apps popup rows with a letter tile (first letter of the name on a colour from the package name; real icons would need a helper on the phone, because the scrcpy server's `list_apps` has none), phone area (VideoItem + icon bar; its gear button opens and closes the panel), panel (tabs Devices / Apps / Settings), Apps popup. `qml/IconButton.qml`: Material icon path buttons (tooltips). `resources/scrcpy-server`: scrcpy 5.0.1 server, embedded as Qt resource `:/scrcpy/scrcpy-server`, unpacked to the cache folder for `adb push`. `spike/`: older test programs (`scrcpy-spike`, `scrcpy-viewer`, `scrcpy-conn-test`, `scrcpy-video-test`), built separately (`cmake -S . -B build -G Ninja` inside `spike/`). `scrcpy-viewer` is superseded and can be deleted once nobody needs it.
 
-Settings keys: `adb/path`, `scrcpy/path`, `scrcpy/dpi` (default 210), `scrcpy/width`, `scrcpy/height` (the phone view size, saved on every resize), `ui/startupNotification`, `viewer/ownClient`, `viewer/hideNavigationBar`, `viewer/autoOpenScreen`, `viewer/keepAttached` (all default on).
+Settings keys: `updates/checkAtStart` (default off), `adb/path`, `scrcpy/path`, `scrcpy/dpi` (default 210), `scrcpy/width`, `scrcpy/height` (the phone view size, saved on every resize), `ui/startupNotification`, `viewer/ownClient`, `viewer/hideNavigationBar`, `viewer/autoOpenScreen`, `viewer/keepAttached` (all default on).
 
 Debug output: `QT_LOGGING_RULES="virturun.scrcpy.debug=true" ./build/virturun`.
 

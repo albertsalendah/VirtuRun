@@ -30,6 +30,7 @@ AppSettings::AppSettings(QObject *parent)
     m_hideNavigationBar = s.value("viewer/hideNavigationBar", true).toBool();
     m_autoOpenScreen = s.value("viewer/autoOpenScreen", true).toBool();
     m_keepAttached = s.value("viewer/keepAttached", true).toBool();
+    m_checkUpdatesAtStart = s.value("updates/checkAtStart", false).toBool();
 }
 
 void AppSettings::setAdbPath(const QString &path)
@@ -168,4 +169,13 @@ void AppSettings::setStartWithLogin(bool enabled)
         QFile::remove(path);
     }
     emit startWithLoginChanged();
+}
+
+void AppSettings::setCheckUpdatesAtStart(bool enabled)
+{
+    if (enabled == m_checkUpdatesAtStart)
+        return;
+    m_checkUpdatesAtStart = enabled;
+    QSettings().setValue("updates/checkAtStart", m_checkUpdatesAtStart);
+    emit checkUpdatesAtStartChanged();
 }

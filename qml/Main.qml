@@ -736,6 +736,80 @@ ApplicationWindow {
                                     checked: appSettings.startWithLogin
                                     onToggled: appSettings.startWithLogin = checked
                                 }
+
+                                Label {
+                                    Layout.topMargin: 8
+                                    text: "Updates"
+                                    font.bold: true
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    opacity: 0.7
+                                    text: "Installed version: " + updater.installed
+                                }
+
+                                // A Flow, not a RowLayout: hidden buttons take no room.
+                                Flow {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Button {
+                                        text: "Check for updates"
+                                        enabled: !updater.busy
+                                        onClicked: updater.check()
+                                    }
+                                    Button {
+                                        text: "Update"
+                                        visible: updater.state === "available" && updater.canInstall
+                                        enabled: !updater.busy
+                                        onClicked: updater.update()
+                                    }
+                                    Button {
+                                        text: "Open GitHub"
+                                        visible: updater.state === "available" && !updater.canInstall
+                                        onClicked: Qt.openUrlExternally(updater.repoUrl)
+                                    }
+                                    Button {
+                                        text: "Restart VirtuRun"
+                                        visible: updater.state === "done"
+                                        onClicked: updater.restart()
+                                    }
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    visible: text !== ""
+                                    text: updater.message
+                                }
+
+                                // The last lines of the build or install output.
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WrapAnywhere
+                                    visible: updater.log !== "" && (updater.busy || updater.state === "error")
+                                    opacity: 0.7
+                                    font.family: "monospace"
+                                    font.pixelSize: 11
+                                    text: updater.log
+                                }
+
+                                Switch {
+                                    text: "Check for updates when VirtuRun starts"
+                                    checked: appSettings.checkUpdatesAtStart
+                                    onToggled: appSettings.checkUpdatesAtStart = checked
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    opacity: 0.7
+                                    text: "Checking asks GitHub (api.github.com) once. Update builds the newest "
+                                          + "version from the project's GitHub page and installs it with your "
+                                          + "password (Arch-based systems with git, cmake and ninja installed)."
+                                }
                             }
                         }
                     }

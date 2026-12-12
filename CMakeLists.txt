@@ -3,6 +3,23 @@ project(VirtuRun VERSION 0.1 LANGUAGES CXX)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets Quick Network)
 find_package(PkgConfig REQUIRED)
+
+# The commit this program is built from (shown in Settings; "Check for updates" compares it with GitHub).
+find_package(Git QUIET)
+set(VIRTURUN_COMMIT "unknown")
+if(Git_FOUND AND EXISTS "${CMAKE_SOURCE_DIR}/.git")
+    execute_process(COMMAND ${GIT_EXECUTABLE} rev-parse HEAD
+                    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                    OUTPUT_VARIABLE VIRTURUN_COMMIT_OUT
+                    OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if(VIRTURUN_COMMIT_OUT)
+        set(VIRTURUN_COMMIT "${VIRTURUN_COMMIT_OUT}")
+    endif()
+    # A new commit makes CMake run again, so the built-in commit stays right.
+    if(EXISTS "${CMAKE_SOURCE_DIR}/.git/logs/HEAD")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/.git/logs/HEAD")
+    endif()
+endif()
 pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavcodec libavutil libswscale)
 qt_standard_project_setup(REQUIRES 6.5)
 qt_policy(SET QTP0004 NEW)
@@ -40,6 +57,8 @@ qt_add_executable(virturun
     src/VideoItem.h
     src/Uninstaller.cpp
     src/Uninstaller.h
+    src/Updater.cpp
+    src/Updater.h
 )
 
 qt_add_qml_module(virturun
@@ -70,6 +89,7 @@ target_link_libraries(virturun PRIVATE
 )
 
 target_include_directories(virturun PRIVATE src)
+target_compile_definitions(virturun PRIVATE VIRTURUN_COMMIT="${VIRTURUN_COMMIT}")
 
 # "cmake --install build" (add --prefix ~/.local for a per-user install)
 include(GNUInstallDirs)

@@ -74,6 +74,10 @@ Without a cable (Android 11 or newer): in the phone's developer options turn on 
 
 Mouse: left button = touch, right click = Back, middle click = Home, wheel = scroll. Typing sends text to the app.
 
+## Updates
+
+Settings → Updates shows the version (the Git commit) VirtuRun was built from. **Check for updates** asks GitHub once whether `main` is ahead. On Arch-based systems with `git`, `cmake` and `ninja` installed, **Update** downloads the `PKGBUILD` from this repository, builds the package in `~/.cache/VirtuRun/virturun/update` and installs it with `pacman -U` (a password dialog appears); then restart VirtuRun. On other systems the button opens this page. A switch can check at start; it is off by default, so VirtuRun uses the network only when you ask.
+
 ## How it works
 
 VirtuRun pushes the scrcpy server to the phone, creates a virtual display and receives its H.264 video over an `adb reverse` tunnel. It decodes the video with FFmpeg and draws it in a Qt Quick window; mouse and keyboard input go back through scrcpy's control socket to the virtual display. It detects Android Studio's Run by reading the phone's activity-start log (`adb logcat`). For the details see `HANDOVER.md`.

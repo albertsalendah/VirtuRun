@@ -16,6 +16,7 @@
 #include "SessionControls.h"
 #include "TrayController.h"
 #include "Uninstaller.h"
+#include "Updater.h"
 #include "VideoItem.h"
 
 int main(int argc, char *argv[])
@@ -42,6 +43,7 @@ int main(int argc, char *argv[])
     Uninstaller uninstaller(&adb, &deviceManager);
     SessionControls sessionControls(&adb, &scrcpyManager);
     AppLister appLister(&adb, &deviceManager);
+    Updater updater;
 
     // A new adb path in Settings works at once (no restart): look again for adb and for phones.
     QObject::connect(&appSettings, &AppSettings::adbPathChanged, &adb, [&]() {
@@ -94,6 +96,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("uninstaller", &uninstaller);
     engine.rootContext()->setContextProperty("sessionControls", &sessionControls);
     engine.rootContext()->setContextProperty("appLister", &appLister);
+    engine.rootContext()->setContextProperty("updater", &updater);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
                      &app, []() { QCoreApplication::exit(-1); },
                      Qt::QueuedConnection);
@@ -142,6 +145,16 @@ int main(int argc, char *argv[])
                              tray.notify(QObject::tr("New app detected"),
                                          package + QObject::tr("\nClick to allow or ignore it."));
                      });
+
+    // A newer version on GitHub: only asked at start if the user turned that on.
+    QObject::connect(&updater, &Updater::updateFound, &tray, [&](const QString &text) {
+        tray.notify(QObject::tr("VirtuRun update available"),
+                    text + QObject::tr("\nClick here, then open Settings to update."));
+    });
+    QTimer::singleShot(4000, &updater, [&]() {
+        if (appSettings.checkUpdatesAtStart())
+            updater.checkAtStart();
+    });
 
     adbChecker.check();
     deviceManager.start();
