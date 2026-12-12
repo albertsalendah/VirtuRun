@@ -1,7 +1,7 @@
 # Maintainer: albertsalendah
 # Builds the newest VirtuRun from GitHub:  cd packaging/arch && makepkg -si
 pkgname=virturun-git
-pkgver=r0.0
+pkgver=r20.d0dc084
 pkgrel=1
 pkgdesc="Shows your Android Studio app from a phone in its own window, on a virtual display"
 arch=('x86_64')
